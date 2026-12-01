@@ -14,6 +14,15 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.27 (beta) — 2026-12-01
+
+- Suscripción (SaaS): el servidor corta el acceso de la empresa con HTTP 402 y un `code` (`subscription_suspended`, `payment_disputed`,
+  `account_closing`). `Agent.blockForSubscription()` pausa el agente (`blocked = 'subscription'`), muestra el motivo en el ícono y en el aviso, y
+  reintenta solo como con la sesión vencida. Se atiende en `refreshConfig()`, en el sondeo de `/commands` y en la subida (el archivo queda en la
+  carpeta y se reprocesa cuando vuelve el acceso; no se mueve a error).
+- Nombre visible «Prisma Sync» → «Prism Sync» (`productName`, acceso de macOS/Windows, ventana de configuración, avisos, README). El ayudante de
+  macOS (`PrismaNotify`) se recompiló porque cambió su `Info.plist` (nombre del bundle). Rutas, comandos (`prisma-agent`) e identificadores no cambian.
+
 ## 1.1.26 (beta) — 2026-11-13
 
 - Drive, bajada (`PullTask.download`, también usada por los dos sentidos): una bajada de `COORDENADAS3D.zip` (1,4 GB) terminó con 2,9 GB escritos
