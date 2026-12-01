@@ -489,7 +489,7 @@ $('lCopy').onclick = function(){
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ show('Log copiado.'); }, function(){ show('No se pudo copiar.', true); });
 };
 // --- Importación de modelos ---
-var SW = [['only_sliced','Sólo aceptar archivos sliceados'],['recursive','Incluir subcarpetas'],['notify_desktop','Mostrar el progreso y los avisos en la computadora'],['open_inbox_on_ready','Abrir «Prisma Sync» cuando un archivo esté listo']];
+var SW = [['only_sliced','Sólo aceptar archivos sliceados'],['recursive','Incluir subcarpetas'],['notify_desktop','Mostrar el progreso y los avisos en la computadora'],['open_inbox_on_ready','Abrir «Prism Sync» cuando un archivo esté listo']];
 var sl = null;
 async function loadSlicer(){
   try {

@@ -86,7 +86,7 @@ export async function run() {
 }
 
 /**
- * Acceso para volver a abrirlo después de «Salir» («Prisma Sync.app» en ~/Applications, o en el
+ * Acceso para volver a abrirlo después de «Salir» («Prism Sync.app» en ~/Applications, o en el
  * menú Inicio de Windows). Lo crea `install`; acá, para los que instalaron antes de que
  * existiera y lo reciben con la actualización. Sólo el ejecutable instalado: corriendo desde el
  * código no tiene que dejar un acceso a Node.
@@ -157,7 +157,7 @@ class Agent {
         this.queue = [];
         this.queued = new Set();
         this.busy = false;
-        this.blocked = null; // 'auth' | 'version' | null
+        this.blocked = null; // 'auth' | 'version' | 'subscription' | null
         this.picking = false;
         this.authNotified = false;
         this.update = null; // agent_update de /config
@@ -297,6 +297,11 @@ class Agent {
                 this.block('auth', `Debe iniciar sesión para continuar`, 'Session expired or revoked (401); paused until login');
                 return false;
             }
+            // Suscripción vencida, pago revertido o cuenta cerrada: el servidor responde 402 con un código.
+            if (err instanceof ApiError && err.status === 402) {
+                this.blockForSubscription(err);
+                return false;
+            }
             warn(`Could not load config: ${err.message}`);
             return this.config !== null && !this.blocked;
         }
@@ -371,7 +376,8 @@ class Agent {
             let updateCommand;
             try {
                 ({ data: { pick_folder: pick, demo, counts, autostart, send_log: sendLog, alerts, drive_sync: driveSync, bridge, update: updateCommand } } = await this.api.get('/commands'));
-            } catch {
+            } catch (err) {
+                if (err instanceof ApiError && err.status === 402) this.blockForSubscription(err);
                 continue; // Red caída: lo reintenta en el próximo sondeo.
             }
             await this.bridge.sync(bridge);
@@ -616,6 +622,21 @@ class Agent {
         this.refreshTray();
     }
 
+    /**
+     * El servidor cortó el acceso de la empresa (HTTP 402): suscripción vencida, pago revertido o cuenta cerrada.
+     * El agente se pausa y avisa con el motivo; reintenta solo (como sin sesión) y retoma cuando vuelve el acceso.
+     */
+    blockForSubscription(err) {
+        const code = err.body?.code;
+        const message = {
+            subscription_suspended: 'La suscripción del taller está vencida. Quien lo administra puede reactivarla desde Mi suscripción en la web. No se sube nada hasta entonces.',
+            payment_disputed: 'Un pago fue revertido y el taller está en pausa. Quien lo administra puede ver cómo resolverlo desde Mi suscripción en la web.',
+            account_closing: 'La cuenta del taller está cerrada. Los datos se pueden descargar desde Mi suscripción en la web.',
+        }[code] ?? 'El acceso del taller está en pausa. Revisá Mi suscripción en la web.';
+        this.subscriptionCode = code ?? null;
+        this.block('subscription', message, `Account access cut by the server (402 ${code ?? 'unknown'}); paused until it is restored`);
+    }
+
     /** Usuario y dispositivo de esta sesión, para el menú del ícono. */
     async loadMe() {
         try {
@@ -731,6 +752,9 @@ class Agent {
         if (!this.uploadingName) {
             if (this.blocked === 'auth') {
                 this.trayStatus = this.loggingIn ? 'Esperando la autorización en el navegador…' : 'Sin sesión';
+                this.trayIcon = 'error';
+            } else if (this.blocked === 'subscription') {
+                this.trayStatus = this.subscriptionCode === 'account_closing' ? 'Cuenta cerrada' : this.subscriptionCode === 'payment_disputed' ? 'Pago revertido: taller en pausa' : 'Suscripción vencida';
                 this.trayIcon = 'error';
             } else if (this.blocked === 'version') {
                 this.trayStatus = 'Hay que actualizar para seguir subiendo';
@@ -937,7 +961,7 @@ class Agent {
             if (await this.refreshConfig()) {
                 await this.loadMe(); // el nombre para el saludo (refreshConfig lo pide sin esperar)
                 const user = this.me?.user?.name;
-                notify(user ? `Bienvenido ${user}` : 'Bienvenido', 'Ya podes utilizar Prisma Sync', 'success');
+                notify(user ? `Bienvenido ${user}` : 'Bienvenido', 'Ya podes utilizar Prism Sync', 'success');
             }
             this.wake?.();
         } catch (err) {
@@ -1342,6 +1366,11 @@ class Agent {
                 this.block('auth', 'Debe iniciar sesión para continuar', `${name}: upload rejected (401); paused until login`);
                 return;
             }
+            if (err instanceof ApiError && err.status === 402) {
+                // No es culpa del archivo: queda en la carpeta y se reprocesa cuando la suscripción vuelva.
+                this.blockForSubscription(err);
+                return;
+            }
             if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429) {
                 if (!manual) this.moveToError(path, err.message);
                 this.announce('No se pudo subir', `${name}: ${err.message}`, 'error');
@@ -1360,7 +1389,7 @@ class Agent {
             log(`${name}: already uploaded${result.uploaded_by ? ` by ${result.uploaded_by}` : ''}${result.item_id ? ` (#${result.item_id})` : ''}`);
             // Con `keep` el archivo sigue en la carpeta: avisar en cada arranque sería ruido.
             if (cfg.after_upload !== 'keep') {
-                this.announce('Ya existen Prisma Sync', `${name}${result.uploaded_by ? ` (subido por ${result.uploaded_by})` : ''}`);
+                this.announce('Ya existen Prism Sync', `${name}${result.uploaded_by ? ` (subido por ${result.uploaded_by})` : ''}`);
             } else if (!this.busyWithOthers(name)) {
                 hideProgress();
             }

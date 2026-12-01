@@ -15,7 +15,7 @@ import { START_MENU_SHORTCUT, writeStartMenuShortcut } from './windows-service.j
  * Aviso nativo de Windows con botones (docs/PLAN-AGENT-NOTIFICATIONS.md, fase 2). Sin probar
  * en una PC con Windows al escribirlo.
  *
- * - Identidad propia: el acceso «Prisma Sync» del menú Inicio lleva un AppUserModelID
+ * - Identidad propia: el acceso «Prism Sync» del menú Inicio lleva un AppUserModelID
  *   (`PrismaAgent.Sync`); sin él, un toast de una app suelta sale a nombre de PowerShell o no sale.
  * - Los botones son de activación por protocolo: `prisma-agent://open?u=<url>` (HKCU, sin
  *   administrador) → handle-url.vbs (oculto, sin ventana de consola) → `prisma-agent handle-url`,

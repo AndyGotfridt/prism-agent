@@ -84,7 +84,7 @@ configuración la relee cada 5 minutos.
 | `prisma-agent logout` | Lo desconecta y borra el token del Keychain |
 | `prisma-agent status` | Usuario, dispositivo, configuración efectiva y lo que quedó sin subir |
 | `prisma-agent run` | Corre en primer plano con logs en la terminal (para probar) |
-| `prisma-agent start` | Lo abre en segundo plano si está cerrado (sale con código 3 si ya estaba abierto). Es lo que corre el acceso «Prisma Sync» (ver Volver a abrirlo) |
+| `prisma-agent start` | Lo abre en segundo plano si está cerrado (sale con código 3 si ya estaba abierto). Es lo que corre el acceso «Prism Sync» (ver Volver a abrirlo) |
 | `prisma-agent demo [escenario]` | Muestra la ventanita con un caso de prueba (no sube nada). Sólo desarrollo, ver Probarla |
 | `prisma-agent update` | Baja e instala la versión publicada en Prisma y reinicia el servicio |
 | `prisma-agent [--profile P] …` | Cualquier comando, sobre el perfil `P` (ver Perfiles) |
@@ -101,18 +101,18 @@ Dentro de la carpeta:
 Después de **Salir** desde el ícono, el agente vuelve a arrancar solo en el próximo inicio de sesión
 (si «Iniciar con la computadora» está prendido). Para abrirlo antes, sin terminal:
 
-- **macOS**: **Prisma Sync** en Spotlight, Launchpad o `~/Applications` (se puede dejar en el
-  Dock). Es `~/Applications/Prisma Sync.app`, un bundle mínimo cuyo ejecutable es un script que
+- **macOS**: **Prism Sync** en Spotlight, Launchpad o `~/Applications` (se puede dejar en el
+  Dock). Es `~/Applications/Prism Sync.app`, un bundle mínimo cuyo ejecutable es un script que
   corre `prisma-agent start`: levanta el servicio de launchd (`kickstart` si está cargado; si no,
   `bootstrap` del plist de LaunchAgents o, con el inicio automático apagado, de una copia en
   `~/.config/prisma-agent/`, que no arranca al iniciar sesión). Si ya estaba abierto lo avisa con
   una notificación; si falla, muestra el error.
-- **Windows**: **Prisma Sync** en el menú Inicio (se puede anclar a la barra de tareas). El acceso
+- **Windows**: **Prism Sync** en el menú Inicio (se puede anclar a la barra de tareas). El acceso
   corre `%LOCALAPPDATA%\prisma-agent\open.vbs`, que llama a `prisma-agent start` oculto: lanza el
   `.vbs` de la carpeta Inicio o, con el inicio automático apagado, `run.vbs` (misma carpeta de
   estado). Si ya estaba abierto o falla, lo dice en un cuadro de mensaje.
 
-Con perfil, el acceso se llama «Prisma Sync (local)». Lo crea `install` y, en las instalaciones
+Con perfil, el acceso se llama «Prism Sync (local)». Lo crea `install` y, en las instalaciones
 anteriores, el agente al arrancar (sólo el ejecutable instalado, no corriendo desde el código);
 `uninstall` lo borra.
 

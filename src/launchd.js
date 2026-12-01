@@ -16,7 +16,7 @@ const PLIST = join(homedir(), 'Library', 'LaunchAgents', `${LABEL}.plist`);
 const LOG = join(homedir(), 'Library', 'Logs', `${profiled('prisma-agent')}.log`);
 /** Plist para `start` con el inicio automático apagado: fuera de LaunchAgents, no arranca al iniciar sesión. */
 const SESSION_PLIST = join(STATE_DIR, `${LABEL}.plist`);
-/** «Prisma Sync.app» en ~/Applications: lo encuentran Spotlight y Launchpad, y se puede dejar en el Dock. */
+/** «Prism Sync.app» en ~/Applications: lo encuentran Spotlight y Launchpad, y se puede dejar en el Dock. */
 const APP = join(homedir(), 'Applications', `${APP_TITLE}.app`);
 const APP_LAUNCHER = join(APP, 'Contents', 'MacOS', 'launcher');
 
@@ -143,7 +143,7 @@ export function setAutostartMac(enabled, url) {
 }
 
 /**
- * `prisma-agent start` (lo que corre «Prisma Sync.app»): levanta el servicio si está cerrado.
+ * `prisma-agent start` (lo que corre «Prism Sync.app»): levanta el servicio si está cerrado.
  * Cargado (corriendo, o esperando el ThrottleInterval) → kickstart sin -k, que no reinicia uno
  * que ya anda. Si no, bootstrap del plist de LaunchAgents o, con el inicio automático apagado,
  * de uno igual fuera de esa carpeta: corre como servicio (KeepAlive, «Salir» lo baja) pero no
@@ -180,7 +180,7 @@ function serviceLoaded() {
     }
 }
 
-/** Script de «Prisma Sync.app»: corre `start` y, si no arrancó, lo dice en un aviso del sistema. */
+/** Script de «Prism Sync.app»: corre `start` y, si no arrancó, lo dice en un aviso del sistema. */
 function launcherScript() {
     const sh = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
     const command = [...selfCommand(), 'start'].map(sh).join(' ');
@@ -233,7 +233,7 @@ function infoPlist() {
 }
 
 /**
- * Crea (o actualiza) «Prisma Sync.app»: un bundle mínimo cuyo ejecutable es launcherScript().
+ * Crea (o actualiza) «Prism Sync.app»: un bundle mínimo cuyo ejecutable es launcherScript().
  * Lo hace `install` y, para los que instalaron antes de que existiera, el agente al arrancar.
  * Se reescribe sólo si cambió (ej. otra ruta o versión) para no tocar el bundle en cada arranque.
  */

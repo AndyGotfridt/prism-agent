@@ -41,7 +41,7 @@ Uso:
   prisma-agent status
   prisma-agent sync           Sincronización Drive: ver estado, pausar, cambiar carpeta (sync help)
   prisma-agent run            Sincroniza la carpeta en primer plano (logs a la terminal)
-  prisma-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «Prisma Sync»)
+  prisma-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «Prism Sync»)
 ${DEMO_ENABLED ? `  prisma-agent demo [${DEMO_SCENARIOS.join('|')}]
                               Muestra la ventanita con un caso de prueba (no sube nada)
 ` : ''}  prisma-agent channel [stable|beta]
@@ -282,7 +282,7 @@ async function status(local) {
         console.log(`Usuario:      ${me.user.name} <${me.user.email}>`);
         console.log(`Dispositivo:  ${me.device.name} (#${me.device.id})`);
         console.log(`Token vence:  ${me.token_expires_at ? new Date(me.token_expires_at).toLocaleDateString() : 'nunca'}`);
-        console.log(`Prisma Sync: ${me.inbox_url}`);
+        console.log(`Prism Sync: ${me.inbox_url}`);
         console.log('Configuración efectiva:');
         for (const [k, v] of Object.entries(cfg.config)) {
             console.log(`  ${k.padEnd(20)} ${JSON.stringify(v)}`);
