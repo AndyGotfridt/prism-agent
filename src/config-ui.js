@@ -145,7 +145,7 @@ export class ConfigUi {
 
 const PAGE = String.raw`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sincronización Drive · Hexprint Agent</title>
+<title>Sincronización Drive · HexPrint Agent</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M25 10.5 16 6 7 10.5v11L16 26l9-4.5v-11Z'/%3E%3Cpath d='M7 10.5 16 15l9-4.5'/%3E%3Cpath d='M16 15v11'/%3E%3C/g%3E%3C/svg%3E">
 <style>
  :root{--b:#e5e7eb;--t:#111827;--m:#6b7280;--p:#4f46e5}
@@ -356,7 +356,7 @@ function card(s){
   c.append(progBox(s));
   c.append(el('div',{className:'path',textContent:s.files_count+' archivos'+(s.last_error?' · ⚠ '+s.last_error:'')+(s.this_device?'':' · en '+s.device)}));
   if(s.conflicts_count>0){
-    c.append(el('div',{className:'msg bad',textContent:s.conflicts_count+(s.conflicts_count===1?' archivo cambió':' archivos cambiaron')+' en la computadora y en Drive. Elegí cuál queda desde Mi perfil → Hexprint Agent en la web.'}));
+    c.append(el('div',{className:'msg bad',textContent:s.conflicts_count+(s.conflicts_count===1?' archivo cambió':' archivos cambiaron')+' en la computadora y en Drive. Elegí cuál queda desde Mi perfil → HexPrint Agent en la web.'}));
   }
   if(s.direction!=='download' && s.blocked_deletions>0){
     c.append(el('div',{className:'msg bad',textContent: s.direction==='both' ? s.blocked_deletions+' archivos desaparecieron de un lado. ¿Borrarlos también del otro?' : s.blocked_deletions+' archivos locales desaparecieron. ¿Mandarlos a la papelera de Drive?'}));
@@ -489,7 +489,7 @@ $('lCopy').onclick = function(){
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ show('Log copiado.'); }, function(){ show('No se pudo copiar.', true); });
 };
 // --- Importación de modelos ---
-var SW = [['only_sliced','Sólo aceptar archivos sliceados'],['recursive','Incluir subcarpetas'],['notify_desktop','Mostrar el progreso y los avisos en la computadora'],['open_inbox_on_ready','Abrir «Hexprint Sync» cuando un archivo esté listo']];
+var SW = [['only_sliced','Sólo aceptar archivos sliceados'],['recursive','Incluir subcarpetas'],['notify_desktop','Mostrar el progreso y los avisos en la computadora'],['open_inbox_on_ready','Abrir «HexPrint Sync» cuando un archivo esté listo']];
 var sl = null;
 async function loadSlicer(){
   try {

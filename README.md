@@ -1,6 +1,6 @@
-# Hexprint Agent
+# HexPrint Agent
 
-Vigila una carpeta de la computadora (**macOS o Windows**) y sube a **Por importar** (Modelos → Por importar) de Hexprint cada 3MF
+Vigila una carpeta de la computadora (**macOS o Windows**) y sube a **Por importar** (Modelos → Por importar) de HexPrint cada 3MF
 sliceado que exportes ahí desde Bambu Studio u OrcaSlicer. En la web alguien revisa la
 sugerencia y lo importa al catálogo (o lo descarta). El agente no analiza nada: sube y avisa.
 
@@ -9,7 +9,7 @@ Plan y decisiones: `docs/PLAN-SLICER-INBOX.md`. Detalle técnico del lado del se
 
 ## Instalación (usuarios)
 
-No hace falta Node ni el repo: en **Mi perfil → Hexprint Agent → Conectar otra computadora**
+No hace falta Node ni el repo: en **Mi perfil → HexPrint Agent → Conectar otra computadora**
 está el comando de una línea con la URL ya puesta. Baja el ejecutable correcto, abre el
 navegador para autorizar y lo deja andando al prender la computadora. Correrlo de nuevo
 **actualiza** el agente.
@@ -36,7 +36,7 @@ versión nueva, el agente avisa.
 Las computadoras bajan el ejecutable **ya armado** desde Prisma: no necesitan Node ni Bun.
 Armarlo hace falta una vez por versión del agente (cuando cambia `version` en `package.json`):
 
-- **Desde la web** (admin): Administración → Hexprint Agent → **Publicar versión**. Corre el build en
+- **Desde la web** (admin): Administración → HexPrint Agent → **Publicar versión**. Corre el build en
   el servidor en segundo plano y avisa en la campanita al terminar. El botón aparece solo
   cuando el código tiene una versión sin publicar.
 - **A mano**, en el servidor: `docker compose exec -u www-data worker bash tools/prisma-agent/build.sh`
@@ -84,11 +84,11 @@ configuración la relee cada 5 minutos.
 | `prisma-agent logout` | Lo desconecta y borra el token del Keychain |
 | `prisma-agent status` | Usuario, dispositivo, configuración efectiva y lo que quedó sin subir |
 | `prisma-agent run` | Corre en primer plano con logs en la terminal (para probar) |
-| `prisma-agent start` | Lo abre en segundo plano si está cerrado (sale con código 3 si ya estaba abierto). Es lo que corre el acceso «Hexprint Sync» (ver Volver a abrirlo) |
+| `prisma-agent start` | Lo abre en segundo plano si está cerrado (sale con código 3 si ya estaba abierto). Es lo que corre el acceso «HexPrint Sync» (ver Volver a abrirlo) |
 | `prisma-agent demo [escenario]` | Muestra la ventanita con un caso de prueba (no sube nada). Sólo desarrollo, ver Probarla |
 | `prisma-agent update` | Baja e instala la versión publicada en Prisma y reinicia el servicio |
 | `prisma-agent [--profile P] …` | Cualquier comando, sobre el perfil `P` (ver Perfiles) |
-| `prisma-agent install` / `uninstall` | Arranque al iniciar sesión. macOS: LaunchAgent `com.prisma3d.agent` (logs en `~/Library/Logs/prisma-agent.log`). Windows: `prisma-agent.vbs` en la carpeta Inicio, corre oculto (logs en `%LOCALAPPDATA%\prisma-agent\prisma-agent.log`). También se prende/apaga por computadora en Mi perfil → Hexprint Agent («Iniciar con la computadora»): el agente escribe o borra ese mismo archivo sin frenarse y vale desde el próximo inicio de sesión |
+| `prisma-agent install` / `uninstall` | Arranque al iniciar sesión. macOS: LaunchAgent `com.prisma3d.agent` (logs en `~/Library/Logs/prisma-agent.log`). Windows: `prisma-agent.vbs` en la carpeta Inicio, corre oculto (logs en `%LOCALAPPDATA%\prisma-agent\prisma-agent.log`). También se prende/apaga por computadora en Mi perfil → HexPrint Agent («Iniciar con la computadora»): el agente escribe o borra ese mismo archivo sin frenarse y vale desde el próximo inicio de sesión |
 
 Dentro de la carpeta:
 
@@ -101,18 +101,18 @@ Dentro de la carpeta:
 Después de **Salir** desde el ícono, el agente vuelve a arrancar solo en el próximo inicio de sesión
 (si «Iniciar con la computadora» está prendido). Para abrirlo antes, sin terminal:
 
-- **macOS**: **Hexprint Sync** en Spotlight, Launchpad o `~/Applications` (se puede dejar en el
-  Dock). Es `~/Applications/Hexprint Sync.app`, un bundle mínimo cuyo ejecutable es un script que
+- **macOS**: **HexPrint Sync** en Spotlight, Launchpad o `~/Applications` (se puede dejar en el
+  Dock). Es `~/Applications/HexPrint Sync.app`, un bundle mínimo cuyo ejecutable es un script que
   corre `prisma-agent start`: levanta el servicio de launchd (`kickstart` si está cargado; si no,
   `bootstrap` del plist de LaunchAgents o, con el inicio automático apagado, de una copia en
   `~/.config/prisma-agent/`, que no arranca al iniciar sesión). Si ya estaba abierto lo avisa con
   una notificación; si falla, muestra el error.
-- **Windows**: **Hexprint Sync** en el menú Inicio (se puede anclar a la barra de tareas). El acceso
+- **Windows**: **HexPrint Sync** en el menú Inicio (se puede anclar a la barra de tareas). El acceso
   corre `%LOCALAPPDATA%\prisma-agent\open.vbs`, que llama a `prisma-agent start` oculto: lanza el
   `.vbs` de la carpeta Inicio o, con el inicio automático apagado, `run.vbs` (misma carpeta de
   estado). Si ya estaba abierto o falla, lo dice en un cuadro de mensaje.
 
-Con perfil, el acceso se llama «Hexprint Sync (local)». Lo crea `install` y, en las instalaciones
+Con perfil, el acceso se llama «HexPrint Sync (local)». Lo crea `install` y, en las instalaciones
 anteriores, el agente al arrancar (sólo el ejecutable instalado, no corriendo desde el código);
 `uninstall` lo borra.
 
@@ -166,7 +166,7 @@ por bloques:
 
 1. **Cuenta**: usuario (en negrita), email y computadora (de `GET /me`).
 2. **Estado**: «✅ Sincronizado», «Subiendo X - 40%», «⏸ Pausado · N en espera», «Sin sesión»…
-3. **Prisma**: Ver en Hexprint (N por importar), Notificaciones (N sin leer) y **Últimos
+3. **Prisma**: Ver en HexPrint (N por importar), Notificaciones (N sin leer) y **Últimos
    subidos** (submenú con los 5 últimos y su estado; click → ese archivo en Prisma; se guardan
    en `recent.json` y sobreviven reinicios).
 4. **Esta computadora**: **Subir un archivo…** (selector nativo; un 3MF de cualquier lado, que no
@@ -214,7 +214,7 @@ de un `String.raw` en `\uXXXX`, que PowerShell muestra tal cual. Fuera de los co
 
 ### Ver el log desde la web
 
-Mi perfil → Hexprint Agent (las propias) y Administración → Hexprint Agent (las de todos) tienen
+Mi perfil → HexPrint Agent (las propias) y Administración → HexPrint Agent (las de todos) tienen
 **Ver log** en cada computadora **en línea**. La web deja un pedido (`send_log` en
 `GET /commands`, cache en `App\Services\Agent\AgentLogRequest`), el agente lo levanta en su
 sondeo (≤ 10 s), manda los últimos ~150 KB de su archivo de log con `POST /log` y la web los
@@ -226,7 +226,7 @@ archivo: macOS `~/Library/Logs/prisma-agent.log` · Windows `%LOCALAPPDATA%\pris
 
 Sin subir ni instalar nada:
 
-- **Desde la web**: Mi perfil → Hexprint Agent → **Probar** en la computadora (subida con
+- **Desde la web**: Mi perfil → HexPrint Agent → **Probar** en la computadora (subida con
   progreso, «Importado correctamente» con Abrir, error, pregunta de actualizar o todo seguido). Lo
   levanta el agente en su próximo sondeo (≤ 10 s). Sólo fuera de producción
   (`App\Services\Agent\AgentDemo`); en producción no aparece.
@@ -238,7 +238,7 @@ producción sin perfil no tiene el comando ni atiende el «Probar» de la web.
 
 ## Actualizaciones
 
-Cuando se publica una versión nueva (Administración → Hexprint Agent → Versiones → **Publicar versión**), el agente la ve en
+Cuando se publica una versión nueva (Administración → HexPrint Agent → Versiones → **Publicar versión**), el agente la ve en
 `/config` (cada 5 min) y, cuando no está subiendo nada, **pregunta** en la ventanita: «Actualizar» o «Más tarde».
 
 El agente sigue a la versión **objetivo** que se elige en Versiones, no sólo a la más alta
@@ -288,7 +288,7 @@ prisma-agent --profile local login --url https://prisma-3d.test
 prisma-agent --profile local install
 ```
 
-Usá una carpeta de sincronización distinta en cada Prisma (Mi perfil → Hexprint Agent): si
+Usá una carpeta de sincronización distinta en cada Prisma (Mi perfil → HexPrint Agent): si
 los dos vigilan la misma, cada 3MF termina en los dos Prismas.
 
 ## Problemas comunes
@@ -311,7 +311,7 @@ desde el inicio siguiente. Los errores que tiran abajo al agente también quedan
 | `Cloudflare bloqueó el pedido (challenge)` | Falta la regla de WAF para `/api/agent/*`: `docs/cloudflare-waf-agent.md`. |
 | Notificación «La sesión del agente venció o fue revocada» | Se revocó el dispositivo en Mi perfil o pasó un año. `prisma-agent login`. Lo que quedó en la carpeta se sube solo después. |
 | `Cannot find package 'chokidar'` (instalación desde el repo) | Faltan las dependencias: `npm install --prefix tools/prisma-agent`. |
-| «Hay que actualizar Hexprint Agent» | El server pide una versión más nueva (`PRISMA_AGENT_MIN_VERSION`). Corré de nuevo el comando de instalación de Mi perfil. |
+| «Hay que actualizar HexPrint Agent» | El server pide una versión más nueva (`PRISMA_AGENT_MIN_VERSION`). Corré de nuevo el comando de instalación de Mi perfil. |
 | Un archivo terminó en `Error/` | Leé el `.txt` de al lado. Típico: «El 3MF no está sliceado» (se exportó el proyecto, no el sliceado). |
 | No pasa nada al exportar | `prisma-agent status` (¿la carpeta es la que creés?) y los logs: `tail -f ~/Library/Logs/prisma-agent.log` (macOS) o `Get-Content -Wait $env:LOCALAPPDATA\prisma-agent\prisma-agent.log` (Windows). |
 | «Elegir…» dice que el agente no respondió | El agente no está corriendo en esa computadora (`prisma-agent run` o `install`), o es una versión anterior a 0.2.0. |
@@ -329,7 +329,7 @@ desde el inicio siguiente. Los errores que tiran abajo al agente también quedan
 ## Carpetas a Drive
 
 Desde la 1.1.0 el agente también sincroniza carpetas locales con Google Drive (sólo local → Drive). Se
-agregan en **Mi perfil → Hexprint Agent → Carpetas a Drive**: carpeta de esta computadora + carpeta de Drive.
+agregan en **Mi perfil → HexPrint Agent → Carpetas a Drive**: carpeta de esta computadora + carpeta de Drive.
 El agente hace una revisión completa al arrancar y cada 6 horas, y vigila cambios en vivo; el contenido se
 manda directo a Google por una sesión de subida resumible (el agente no guarda credenciales de Google). Con
 «Reflejar borrados», lo que borrás en la carpeta va a la papelera de Drive. Código en `src/drive-sync.js`;
@@ -340,7 +340,7 @@ ahora», pausar/reanudar, «Cambiar carpeta local…» (selector nativo), reflej
 confirmar/mantener los borrados frenados. **«Configurar / agregar carpeta…»** abre una pantalla local
 (`src/config-ui.js`, servidor en 127.0.0.1 con un secreto en la ruta; reenvía al server con el token del
 agente, que la página nunca ve) donde se da de alta una carpeta nueva —nombre, carpeta local con el selector
-nativo, destino explorando Drive o creando una carpeta— y se ajustan o quitan las existentes. La pestaña **Importación de modelos** edita la carpeta del slicer (sólo esta computadora o todas), qué hacer con lo ya subido y las opciones de siempre, igual que Mi perfil → Hexprint Agent → Slicer (`GET/PUT /slicer-settings`). La pestaña **Logs** de esa misma pantalla (lo que abre «Ajustes → Ver logs») muestra el final del log con filtros por área (Drive / importación), nivel y texto, en vivo y con copiar. Y por terminal:
+nativo, destino explorando Drive o creando una carpeta— y se ajustan o quitan las existentes. La pestaña **Importación de modelos** edita la carpeta del slicer (sólo esta computadora o todas), qué hacer con lo ya subido y las opciones de siempre, igual que Mi perfil → HexPrint Agent → Slicer (`GET/PUT /slicer-settings`). La pestaña **Logs** de esa misma pantalla (lo que abre «Ajustes → Ver logs») muestra el final del log con filtros por área (Drive / importación), nivel y texto, en vivo y con copiar. Y por terminal:
 
 Ajustes rápidos desde la terminal, sin abrir la web (`prisma-agent sync help`): `sync` lista y muestra el
 estado; `sync scan|pause|resume <id|nombre>`, `sync path <id> <carpeta>`, `sync mirror <id> on|off`,
@@ -366,7 +366,7 @@ agente recibe el token solo. Binarios `linux-x64` / `linux-arm64` (`build.sh`).
 
 ## Modo puente (impresoras en la LAN)
 
-Con el puente prendido desde la web (Administración → Hexprint Agent → Puentes) este agente lee las impresoras
+Con el puente prendido desde la web (Administración → HexPrint Agent → Puentes) este agente lee las impresoras
 Bambu asignadas por MQTT (`src/bridge/`) y le manda el estado al server por HTTPS (`POST /bridge/reports`). Hoy es
 sólo lectura (fase 1 de `docs/PLAN-AGENT-BRIDGE.md`). `prisma-agent bridge status` muestra qué ve. Pruebas en
 `docs/PRUEBAS-AGENT-BRIDGE.md`; los spikes (MQTT, FTPS, cámara) en `spikes/`.

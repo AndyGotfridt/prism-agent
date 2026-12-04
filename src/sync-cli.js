@@ -77,7 +77,7 @@ export async function syncCommand(args, local) {
 
     if (action === 'list' || action === 'ls') {
         if (list.length === 0) {
-            console.log('No hay carpetas a Drive. Se crean en Mi perfil → Hexprint Agent → Sincronización Drive.');
+            console.log('No hay carpetas a Drive. Se crean en Mi perfil → HexPrint Agent → Sincronización Drive.');
 
             return;
         }
@@ -89,7 +89,7 @@ export async function syncCommand(args, local) {
             console.log(both ? `     ${s.local_path}  ⇄  ${s.drive_path || '(Drive)'}` : down ? `     ${s.drive_path || '(Drive)'}  →  ${s.local_path}` : `     ${s.local_path}  →  ${s.drive_path || '(Drive)'}`);
             console.log(`     ${s.files_count} archivos · última revisión ${ago(s.last_finished_at)} · ${flags.join(' · ')}`);
             if (s.blocked_deletions > 0) console.log(`     ⚠ ${s.blocked_deletions} borrados frenados: \`${COMMAND} sync confirm ${s.id}\` o \`${COMMAND} sync keep ${s.id}\``);
-            if (s.conflicts_count > 0) console.log(`     ⚠ ${s.conflicts_count} conflictos: elegí cuál versión queda en Mi perfil → Hexprint Agent (web)`);
+            if (s.conflicts_count > 0) console.log(`     ⚠ ${s.conflicts_count} conflictos: elegí cuál versión queda en Mi perfil → HexPrint Agent (web)`);
             if (s.last_error) console.log(`     ✖ ${s.last_error}`);
         }
 

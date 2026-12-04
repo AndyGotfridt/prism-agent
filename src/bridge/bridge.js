@@ -211,12 +211,12 @@ export function bridgeStatusCommand() {
     try {
         s = JSON.parse(readFileSync(STATUS_FILE, 'utf8'));
     } catch {
-        console.log('El puente no está activo en este agente (se prende en Administración → Hexprint Agent → Puentes) o el agente no está corriendo.');
+        console.log('El puente no está activo en este agente (se prende en Administración → HexPrint Agent → Puentes) o el agente no está corriendo.');
         return;
     }
     const ago = (ms) => (ms ? `hace ${Math.max(0, Math.round((Date.now() - ms) / 1000))} s` : 'nunca');
     if (Date.now() - s.at > 30_000) console.log('⚠ El estado es viejo: el agente no está corriendo.');
-    console.log(`Puente de Hexprint Agent ${s.version} (${s.platform}) · IPs: ${s.ips.join(', ') || '—'}`);
+    console.log(`Puente de HexPrint Agent ${s.version} (${s.platform}) · IPs: ${s.ips.join(', ') || '—'}`);
     console.log(`Último envío al server: ${ago(s.last_report_to_server_at)}${s.last_error ? ` · error: ${s.last_error}` : ''}`);
     console.log(`Comandos: timbre ${s.bell ? 'conectado (llegan al instante)' : 'desconectado (se sondea cada 2 s)'} · en curso: ${s.in_flight ?? 0}`);
     if (s.printers.length === 0) console.log('Sin impresoras asignadas.');

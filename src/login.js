@@ -22,7 +22,7 @@ export async function login({ url, name, ...options }) {
 
     const { data: ping } = await api.get('/ping');
     if (ping?.app !== 'prisma-3d') {
-        throw new Error(`${baseUrl} no parece ser Hexprint.`);
+        throw new Error(`${baseUrl} no parece ser HexPrint.`);
     }
     if (compareVersions(VERSION, ping.min_agent_version) < 0) {
         throw new Error(`Esta versión del agente (${VERSION}) es vieja: el servidor pide ${ping.min_agent_version} o más nueva.`);
@@ -138,7 +138,7 @@ async function loginWithEnrollment({ api, baseUrl, code, options }) {
     try {
         ({ data } = await api.post('/device/token', { device_code: String(code).trim() }));
     } catch (err) {
-        if (err.status === 410 || err.status === 403) throw new Error('El código de enrolamiento venció o ya se usó. Generá otro en Administración → Hexprint Agent → Puentes.');
+        if (err.status === 410 || err.status === 403) throw new Error('El código de enrolamiento venció o ya se usó. Generá otro en Administración → HexPrint Agent → Puentes.');
         throw err;
     }
     if (!data?.token) throw new Error('El código de enrolamiento no es válido.');
@@ -164,7 +164,7 @@ export async function logout() {
         try {
             await new Api(local.url, token).delete('/token');
         } catch (err) {
-            console.warn(`No se pudo avisar al servidor (${err.message}); igual se borra la sesión local. Revocalo desde Mi perfil → Hexprint Agent.`);
+            console.warn(`No se pudo avisar al servidor (${err.message}); igual se borra la sesión local. Revocalo desde Mi perfil → HexPrint Agent.`);
         }
     }
 
@@ -189,7 +189,7 @@ function startCallbackServer(expectedState) {
         });
 
         const page = (title, text) =>
-            `<!doctype html><meta charset="utf-8"><title>Hexprint Agent</title><body style="font-family:system-ui;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1f2937"><h1 style="font-size:1.25rem">${title}</h1><p>${text}</p></body>`;
+            `<!doctype html><meta charset="utf-8"><title>HexPrint Agent</title><body style="font-family:system-ui;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1f2937"><h1 style="font-size:1.25rem">${title}</h1><p>${text}</p></body>`;
 
         const server = createServer((req, res) => {
             const url = new URL(req.url, 'http://127.0.0.1');
@@ -219,7 +219,7 @@ function startCallbackServer(expectedState) {
                 return;
             }
 
-            res.end(page('✅ Listo', 'Hexprint Agent quedó conectado. Ya podés cerrar esta pestaña.'));
+            res.end(page('✅ Listo', 'HexPrint Agent quedó conectado. Ya podés cerrar esta pestaña.'));
             settle.resolve(code);
         });
 

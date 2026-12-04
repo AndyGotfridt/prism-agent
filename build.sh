@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Arma los ejecutables de Hexprint Agent (las computadoras que lo instalan no necesitan Node ni
+# Arma los ejecutables de HexPrint Agent (las computadoras que lo instalan no necesitan Node ni
 # Bun: bajan el ejecutable ya armado) y los deja donde Prisma los sirve: /agent/install.sh,
 # /agent/install.ps1 y /agent/download/*.
 #
-# Lo corre el botón «Publicar versión» de Mi perfil → Hexprint Agent (job BuildPrismaAgent), o a
+# Lo corre el botón «Publicar versión» de Mi perfil → HexPrint Agent (job BuildPrismaAgent), o a
 # mano en el servidor:
 #
 #   bash tools/prisma-agent/build.sh                 # → storage/app/private/agent-builds/<versión>
@@ -68,7 +68,7 @@ cd "$WORK"
 "$BUN" install --production
 VERSION="$("$BUN" -e 'console.log(require("./package.json").version)')"
 # Cada versión en su carpeta y sin pisar: se puede volver a una anterior desde Administración →
-# Hexprint Agent → Versiones. Una versión publicada no se rearma: subí la de package.json.
+# HexPrint Agent → Versiones. Una versión publicada no se rearma: subí la de package.json.
 case "$VERSION" in
   *[!0-9.]*|.*|*.|*..*|"") echo "Versión inválida en package.json: «$VERSION» (tiene que ser x.y.z)."; exit 1 ;;
 esac
@@ -102,4 +102,4 @@ done <<< "$TARGETS"
 
 printf '{"version":"%s","built_at":"%s","files":{%s}}\n' "$VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${FILES%,}" > "$DEST/manifest.json"
 
-echo "✔ Hexprint Agent $VERSION listo en $DEST"
+echo "✔ HexPrint Agent $VERSION listo en $DEST"

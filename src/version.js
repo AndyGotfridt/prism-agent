@@ -3,7 +3,7 @@ import pkg from '../package.json' with { type: 'json' };
 export const VERSION = pkg.version;
 
 /** Nombre que se muestra en la ventanita y los avisos (`productName` de package.json). */
-export const PRODUCT_NAME = pkg.productName || 'Hexprint Agent';
+export const PRODUCT_NAME = pkg.productName || 'HexPrint Agent';
 
 /** Compara versiones x.y.z. Devuelve <0, 0 o >0. */
 export function compareVersions(a, b) {

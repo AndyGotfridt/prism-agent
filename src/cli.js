@@ -31,7 +31,7 @@ const LOG_PATH = IS_WINDOWS ? WINDOWS_LOG : IS_LINUX ? LINUX_LOG : MAC_LOG;
 
 const DEFAULT_URL = 'https://3d.prism.com.ar';
 
-const HELP = `Hexprint Agent ${VERSION}:
+const HELP = `HexPrint Agent ${VERSION}:
 
 Uso:
   hexprint-agent login [--url ${DEFAULT_URL}] [--name "MacBook de Andy"] [--device] [--enroll CÓDIGO]
@@ -41,7 +41,7 @@ Uso:
   hexprint-agent status
   hexprint-agent sync           Sincronización Drive: ver estado, pausar, cambiar carpeta (sync help)
   hexprint-agent run            Sincroniza la carpeta en primer plano (logs a la terminal)
-  hexprint-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «Hexprint Sync»)
+  hexprint-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «HexPrint Sync»)
 ${DEMO_ENABLED ? `  hexprint-agent demo [${DEMO_SCENARIOS.join('|')}]
                               Muestra la ventanita con un caso de prueba (no sube nada)
 ` : ''}  hexprint-agent channel [stable|beta]
@@ -150,7 +150,7 @@ export async function main(argv) {
             if (otherAgentPid()) {
                 useRunningHelper();
             } else {
-                startTray({ status: 'Demo', icon: 'idle', menu: [{ label: 'Demo de Hexprint Agent', disabled: true }] }, () => {});
+                startTray({ status: 'Demo', icon: 'idle', menu: [{ label: 'Demo de HexPrint Agent', disabled: true }] }, () => {});
                 tray = { set: (status, icon) => updateTray({ status, icon, menu: [{ label: status, disabled: true }] }), restore: () => updateTray({ status: 'Demo', icon: 'idle' }) };
             }
             await runDemo(scenario, { inboxUrl: local?.url ? `${local.url.replace(/\/+$/, '')}/models/inbox` : undefined, tray });
@@ -257,7 +257,7 @@ async function update(local) {
 }
 
 async function status(local) {
-    console.log(`Hexprint Agent ${VERSION}`);
+    console.log(`HexPrint Agent ${VERSION}`);
     console.log(`Perfil:       ${PROFILE ?? 'por defecto'}`);
     console.log(`Config local: ${CONFIG_PATH}`);
 
@@ -282,7 +282,7 @@ async function status(local) {
         console.log(`Usuario:      ${me.user.name} <${me.user.email}>`);
         console.log(`Dispositivo:  ${me.device.name} (#${me.device.id})`);
         console.log(`Token vence:  ${me.token_expires_at ? new Date(me.token_expires_at).toLocaleDateString() : 'nunca'}`);
-        console.log(`Hexprint Sync: ${me.inbox_url}`);
+        console.log(`HexPrint Sync: ${me.inbox_url}`);
         console.log('Configuración efectiva:');
         for (const [k, v] of Object.entries(cfg.config)) {
             console.log(`  ${k.padEnd(20)} ${JSON.stringify(v)}`);

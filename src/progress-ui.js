@@ -930,7 +930,7 @@ function trayImage(state, frame) {
     const S = 18;
     const img = $.NSImage.alloc.initWithSize($.NSMakeSize(S, S));
     img.lockFocus;
-    // Isotipo de Hexprint: hexágono de contorno con otro lleno en el centro.
+    // Isotipo de HexPrint: hexágono de contorno con otro lleno en el centro.
     const hex = (r) => {
         const p = $.NSBezierPath.bezierPath;
         for (let i = 0; i < 6; i++) {
