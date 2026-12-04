@@ -14,6 +14,13 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.30 (beta) — 2026-12-04
+
+- El ejecutable y el proceso pasan a llamarse `hexprint-agent` (`src/rename-binary.js`): al arrancar como `prisma-agent` se copia
+  con el nombre nuevo, deja el anterior como enlace (Windows: `.cmd`) y reescribe el lanzador del servicio.
+- Carpetas, sesión, llavero y nombre del servicio no cambian. En macOS y Linux el proceso toma el nombre nuevo al volver a iniciar sesión.
+- Sin probar en Windows.
+
 ## 1.1.29 (beta) — 2026-12-04
 
 - Barra de menú de macOS: `trayImage()` (antes `cubeImage()`) dibuja el isotipo hexagonal de Hexprint en lugar del cubo.
