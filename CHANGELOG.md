@@ -14,6 +14,12 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.29 (beta) — 2026-12-04
+
+- Barra de menú de macOS: `trayImage()` (antes `cubeImage()`) dibuja el isotipo hexagonal de Hexprint en lugar del cubo.
+- `User-Agent`: `HexprintAgent/<versión>` (antes `PrismaAgent`).
+- El ejecutable y el proceso siguen llamándose `prisma-agent`.
+
 ## 1.1.28 (beta) — 2026-12-03
 
 - Marca Hexprint: nombre visible «Hexprint Agent» / «Hexprint Sync» (`productName`, acceso de macOS y Windows, ventana de configuración, avisos,
