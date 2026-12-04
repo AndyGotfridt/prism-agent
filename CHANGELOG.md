@@ -14,6 +14,12 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.31 (beta) — 2026-12-04
+
+- Marca escrita «HexPrint» en textos de CLI, ventanas, avisos, `productName` y ayudante de macOS (recompilado).
+  El User-Agent sigue siendo `HexprintAgent/`.
+- Sin probar en equipos instalados.
+
 ## 1.1.30 (beta) — 2026-12-04
 
 - El ejecutable y el proceso pasan a llamarse `hexprint-agent` (`src/rename-binary.js`): al arrancar como `prisma-agent` se copia
