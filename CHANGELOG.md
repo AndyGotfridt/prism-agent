@@ -14,6 +14,14 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.28 (beta) — 2026-12-03
+
+- Marca Hexprint: nombre visible «Hexprint Agent» / «Hexprint Sync» (`productName`, acceso de macOS y Windows, ventana de configuración, avisos,
+  README) e íconos nuevos (`app-icon.js`, `tray-icon.js`). `PrismaNotify` recompilado por el cambio de `Info.plist`. Comando `prisma-agent`, rutas,
+  identificadores y User-Agent no cambian: las instalaciones actuales se actualizan sin reconfigurar.
+- Al crear el acceso se borra el anterior («Prism Sync» / «Prisma Sync») para que no queden dos (`LEGACY_APP_TITLES`). En Windows el `.ico` se
+  reescribe si cambió.
+
 ## 1.1.27 (beta) — 2026-12-01
 
 - Suscripción (SaaS): el servidor corta el acceso de la empresa con HTTP 402 y un `code` (`subscription_suspended`, `payment_disputed`,

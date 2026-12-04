@@ -1,7 +1,7 @@
 {
   "name": "prisma-agent",
   "productName": "Hexprint Sync",
-  "version": "1.1.27",
+  "version": "1.1.28",
   "description": "Hexprint Sync",
   "private": true,
   "type": "module",
