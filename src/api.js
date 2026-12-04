@@ -7,7 +7,7 @@ import { VERSION } from './version.js';
 const REQUEST_TIMEOUT_MS = 30_000;
 const BULK_TIMEOUT_MS = 300_000;
 
-export const USER_AGENT = `PrismaAgent/${VERSION} (${platform()})`;
+export const USER_AGENT = `HexprintAgent/${VERSION} (${platform()})`;
 
 /** Error de la API con el status HTTP. `retryable`: red caída, 5xx o 429. */
 export class ApiError extends Error {

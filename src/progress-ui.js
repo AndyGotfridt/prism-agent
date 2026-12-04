@@ -924,31 +924,33 @@ function sendTrayAction(action) {
 
 const iconCache = {}; // un NSImage por estado/cuadro
 
-function cubeImage(state, frame) {
+function trayImage(state, frame) {
     const cacheKey = state + '|' + frame;
     if (iconCache[cacheKey]) return iconCache[cacheKey];
     const S = 18;
     const img = $.NSImage.alloc.initWithSize($.NSMakeSize(S, S));
     img.lockFocus;
-    // Mismo dibujo que public/favicon.svg (viewBox 32, el cubo ocupa ~6..26): escalado a 18 pt.
-    const k = S / 22, ox = 5, oy = 5;
-    const pt = (x, y) => $.NSMakePoint((x - ox) * k, S - (y - oy) * k);
-    const path = $.NSBezierPath.bezierPath;
-    path.lineWidth = 1.5;
-    path.lineJoinStyle = $.NSLineJoinStyleRound;
-    path.lineCapStyle = $.NSLineCapStyleRound;
-    const poly = (pts, close) => {
-        path.moveToPoint(pt(pts[0][0], pts[0][1]));
-        pts.slice(1).forEach((p) => path.lineToPoint(pt(p[0], p[1])));
-        if (close) path.closePath;
+    // Isotipo de Hexprint: hexágono de contorno con otro lleno en el centro.
+    const hex = (r) => {
+        const p = $.NSBezierPath.bezierPath;
+        for (let i = 0; i < 6; i++) {
+            const a = Math.PI / 2 + (i * Math.PI) / 3;
+            const point = $.NSMakePoint(S / 2 + r * Math.cos(a), S / 2 + r * Math.sin(a));
+            if (i === 0) p.moveToPoint(point);
+            else p.lineToPoint(point);
+        }
+        p.closePath;
+        return p;
     };
-    poly([[25, 10.5], [16, 6], [7, 10.5], [7, 21.5], [16, 26], [25, 21.5]], true);
-    poly([[7, 10.5], [16, 15], [25, 10.5]], false);
-    poly([[16, 15], [16, 26]], false);
+    const path = hex(7.8);
+    path.lineWidth = 1.6;
+    path.lineJoinStyle = $.NSLineJoinStyleRound;
+    $.NSColor.blackColor.setFill;
+    hex(3.6).fill;
     $.NSColor.blackColor.setStroke;
     path.stroke;
     if (state !== 'idle') {
-        // Se borra la esquina antes de dibujar la marca, para que no se pise con las líneas del cubo.
+        // Se borra la esquina antes de dibujar la marca, para que no se pise con las líneas del hexágono.
         $.NSGraphicsContext.currentContext.compositingOperation = $.NSCompositingOperationClear;
         $.NSBezierPath.bezierPathWithOvalInRect($.NSMakeRect(S - 9, -1, 10, 10)).fill;
         $.NSGraphicsContext.currentContext.compositingOperation = $.NSCompositingOperationSourceOver;
@@ -991,11 +993,11 @@ function updateTray(t, alive) {
     spin = state === 'busy' ? (spin + 1) % 8 : 0;
     const iconKey = state + '|' + spin;
     if (iconKey !== trayIconState) {
-        statusItem.button.image = cubeImage(state, spin);
+        statusItem.button.image = trayImage(state, spin);
         statusItem.button.imagePosition = $.NSImageLeft;
         trayIconState = iconKey;
     }
-    // Notificaciones sin leer: el número al lado del cubo (como hacen otras apps de la barra).
+    // Notificaciones sin leer: el número al lado del ícono (como hacen otras apps de la barra).
     const badge = t.badge > 0 ? (t.badge > 99 ? '99+' : String(t.badge)) : '';
     if (badge !== trayBadge) {
         statusItem.button.title = $(badge ? ' ' + badge : '');
