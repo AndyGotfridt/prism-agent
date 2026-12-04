@@ -13,19 +13,20 @@ import { RESPONSES_DIR, showNative } from './native-notify.js';
 import { hideProgress, onKindClosed, showMessage, showProgress, startTray, stopTray, updateTray } from './progress-ui.js';
 import { CHANNELS, readPrefs, updateChannel, writePrefs } from './prefs.js';
 import { Bridge } from './bridge/bridge.js';
-import { isInstalledLinux, runningUnderSystemd, LINUX_LOG } from './systemd.js';
+import { isInstalledLinux, refreshUnit, runningUnderSystemd, LINUX_LOG } from './systemd.js';
 import { DEMO_ENABLED, runDemo } from './demo.js';
 import { login } from './login.js';
 import { pickFile, pickFolder } from './folder-picker.js';
-import { APP_TITLE, COMMAND } from './profile.js';
+import { APP_TITLE, COMMAND, PROFILE } from './profile.js';
+import { renameBinary } from './rename-binary.js';
 import { STATE_DIR, clearPid, otherAgentPid, writePid } from './state.js';
 import { canSelfUpdate, askToUpdate, changeVerb, cleanupOldBinary, consumePending, installUpdate, isSnoozed, markPending, snooze, wantsChange } from './updater.js';
 import { formatMb, remaining } from './format.js';
 import { uploadFile, waitForAnalysis } from './uploader.js';
 import { DriveSyncRunner } from './drive-sync.js';
 import { ConfigUi } from './config-ui.js';
-import { LOG_PATH as MAC_LOG, isInstalledMac, runningUnderLaunchd, stopServiceUntilLogin, writeLauncherApp } from './launchd.js';
-import { WINDOWS_LOG, refreshLauncherWindows, restartWindows, writeStartMenuShortcut } from './windows-service.js';
+import { LOG_PATH as MAC_LOG, isInstalledMac, runningUnderLaunchd, setAutostartMac, stopServiceUntilLogin, writeLauncherApp } from './launchd.js';
+import { WINDOWS_LOG, isInstalledWindows, refreshLauncherWindows, restartWindows, setAutostartWindows, writeStartMenuShortcut } from './windows-service.js';
 import { AUTOSTART_SUPPORTED, setAutostart } from './autostart.js';
 import { PRODUCT_NAME, VERSION, compareVersions } from './version.js';
 
@@ -73,6 +74,7 @@ export async function run() {
     writePid();
 
     keepLogSmall();
+    migrateBinaryName(local.url);
     if (process.platform === 'win32') refreshLauncherWindows(local.url);
     ensureOpenShortcut();
 
@@ -124,6 +126,20 @@ function loadRecent() {
         return Array.isArray(list) ? list.slice(0, RECENT_MAX) : [];
     } catch {
         return [];
+    }
+}
+
+/** Instalado como `prisma-agent`: pasa a `hexprint-agent`. El servicio lo toma en su próximo arranque. */
+function migrateBinaryName(url) {
+    try {
+        if (!renameBinary({ profile: PROFILE })) return;
+        if (isInstalledMac()) setAutostartMac(true, url);
+        else if (isInstalledWindows() && process.platform === 'win32') setAutostartWindows(true, url);
+        else refreshUnit();
+        log('Executable renamed to hexprint-agent');
+    } catch (err) {
+        // Sigue andando con el nombre anterior; se reintenta en el próximo arranque.
+        warn(`Could not rename the executable: ${err.message}`);
     }
 }
 

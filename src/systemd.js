@@ -59,6 +59,13 @@ WantedBy=default.target
 `;
 }
 
+/** Reescribe la unidad instalada (ej. cambió el nombre del ejecutable). Vale desde el próximo reinicio del servicio. */
+export function refreshUnit() {
+    if (!isInstalledLinux()) return;
+    writeFileSync(UNIT, unitText());
+    systemctl(['daemon-reload'], { ignoreErrors: true });
+}
+
 /** `prisma-agent install`: escribe la unidad, la habilita y la levanta ya. */
 export function installLinux() {
     if (!isLinux()) throw new Error('Este `install` es el de Linux (systemd).');

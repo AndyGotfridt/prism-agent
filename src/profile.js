@@ -42,7 +42,7 @@ export function profiled(name, separator = '-') {
 }
 
 /** Comando para los mensajes: los instaladores dejan `prisma-agent-<perfil>` en el PATH. */
-export const COMMAND = profiled('prisma-agent');
+export const COMMAND = profiled('hexprint-agent');
 
 /** Título de los avisos de escritorio (productName de package.json), con el perfil si hay. */
 export const APP_TITLE = PROFILE ? `${PRODUCT_NAME} (${PROFILE})` : PRODUCT_NAME;

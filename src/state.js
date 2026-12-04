@@ -52,7 +52,10 @@ export function otherAgentPid() {
         const name = platform() === 'win32'
             ? execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).toString().split(',')[0].replace(/"/g, '')
             : execFileSync('ps', ['-p', String(pid), '-o', 'comm='], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-        return basename(name.trim()).toLowerCase() === self ? pid : null;
+        const other = basename(name.trim()).toLowerCase();
+        // Durante el cambio de nombre pueden convivir el proceso anterior y el nuevo.
+        const agentNames = /^(prisma|hexprint)-agent(\.exe)?$/;
+        return other === self || (agentNames.test(other) && agentNames.test(self)) ? pid : null;
     } catch {
         return null; // sin forma de confirmarlo: mejor arrancar
     }

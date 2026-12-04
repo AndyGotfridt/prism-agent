@@ -5,7 +5,7 @@ import { getToken } from './keychain.js';
 import { COMMAND } from './profile.js';
 
 /**
- * `prisma-agent sync …`: ajustes rápidos de las carpetas a Drive desde la terminal, sin abrir
+ * `hexprint-agent sync …`: ajustes rápidos de las carpetas a Drive desde la terminal, sin abrir
  * la web. Habla con /api/agent/v1/drive-syncs (el server sigue siendo la fuente de verdad: lo
  * que se cambia acá se ve en Mi perfil y viceversa). El alta de una carpeta nueva se hace en
  * la web, porque necesita explorar Drive.

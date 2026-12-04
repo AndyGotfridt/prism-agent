@@ -21,7 +21,7 @@ import { Realtime } from './realtime.js';
  * Cadencia: 2 s por impresora mientras imprime, 10 s en reposo; y un latido cada 15 s aunque nada cambie,
  * para que el server sepa que el puente está vivo (`bridge:check` lo da por caído a los 3 minutos).
  */
-/** Lo que lee `prisma-agent bridge status` desde otra terminal (sin credenciales). */
+/** Lo que lee `hexprint-agent bridge status` desde otra terminal (sin credenciales). */
 const STATUS_FILE = join(STATE_DIR, 'bridge-status.json');
 const TICK_MS = 1_000;
 const ACTIVE_EVERY_MS = 2_000;
@@ -205,7 +205,7 @@ export class Bridge {
     }
 }
 
-/** `prisma-agent bridge status`: lo que el agente en marcha informa del puente (lee el archivo de estado). */
+/** `hexprint-agent bridge status`: lo que el agente en marcha informa del puente (lee el archivo de estado). */
 export function bridgeStatusCommand() {
     let s;
     try {

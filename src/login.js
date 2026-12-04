@@ -12,7 +12,7 @@ const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 const base64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 /**
- * `prisma-agent login`: Authorization Code + PKCE con redirect a loopback (RFC 8252/7636).
+ * `hexprint-agent login`: Authorization Code + PKCE con redirect a loopback (RFC 8252/7636).
  * Levanta un server sólo en 127.0.0.1 y sólo para /callback, abre el navegador en la
  * pantalla de consentimiento de Prisma y canjea el code por un token que va al Keychain.
  */
@@ -84,7 +84,7 @@ export async function login({ url, name, ...options }) {
 
     console.log(`✔ Conectado como «${data.device_name}». El token vence el ${new Date(data.expires_at).toLocaleDateString()}.`);
     if (!options.quiet) {
-        console.log('Siguiente paso: `prisma-agent run` para probar, o `prisma-agent install` para que arranque solo.');
+        console.log('Siguiente paso: `hexprint-agent run` para probar, o `hexprint-agent install` para que arranque solo.');
     }
 }
 
@@ -125,7 +125,7 @@ async function loginWithCode({ api, baseUrl, name, options }) {
 
     console.log(`✔ Conectado como «${data.device_name}». El token vence el ${new Date(data.expires_at).toLocaleDateString()}.`);
     if (!options.quiet) {
-        console.log('Siguiente paso: `prisma-agent install` para que arranque solo.');
+        console.log('Siguiente paso: `hexprint-agent install` para que arranque solo.');
     }
 }
 
@@ -148,7 +148,7 @@ async function loginWithEnrollment({ api, baseUrl, code, options }) {
 
     console.log(`✔ Puente vinculado como «${data.device_name}». El token vence el ${new Date(data.expires_at).toLocaleDateString()}.`);
     if (!options.quiet) {
-        console.log('Siguiente paso: `prisma-agent run`.');
+        console.log('Siguiente paso: `hexprint-agent run`.');
     }
 }
 
@@ -201,7 +201,7 @@ function startCallbackServer(expectedState) {
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
 
             if (url.searchParams.get('state') !== expectedState) {
-                res.end(page('No se pudo conectar', 'La respuesta no corresponde a este inicio de sesión. Volvé a correr <code>prisma-agent login</code>.'));
+                res.end(page('No se pudo conectar', 'La respuesta no corresponde a este inicio de sesión. Volvé a correr <code>hexprint-agent login</code>.'));
                 settle.reject(new Error('El parámetro state no coincide.'));
                 return;
             }

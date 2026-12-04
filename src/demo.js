@@ -8,7 +8,7 @@ import { VERSION } from './version.js';
 
 /**
  * «Probar» la ventanita sin subir ni instalar nada: lo pide la web (Mi perfil → Prisma Agent
- * → Probar, vía GET /commands) o `prisma-agent demo [escenario]` en la terminal. Escenarios
+ * → Probar, vía GET /commands) o `hexprint-agent demo [escenario]` en la terminal. Escenarios
  * iguales a App\Services\Agent\AgentDemo::SCENARIOS.
  */
 export const DEMO_SCENARIOS = ['upload', 'ready', 'error', 'pause', 'update', 'all'];

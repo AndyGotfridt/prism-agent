@@ -9,7 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { USER_AGENT } from './api.js';
 import { APP_TITLE } from './profile.js';
 import { askInPopup, progressSupported } from './progress-ui.js';
-import { COMPILED } from './runtime.js';
+import { COMPILED, binaryPath } from './runtime.js';
 import { STATE_DIR } from './state.js';
 import { VERSION, compareVersions } from './version.js';
 
@@ -102,8 +102,8 @@ export function consumePending() {
  */
 export function cleanupOldBinary() {
     if (!COMPILED) return;
-    const dir = dirname(process.execPath);
-    const prefix = `${basename(process.execPath)}.old`;
+    const dir = dirname(binaryPath());
+    const prefix = `${basename(binaryPath())}.old`;
 
     for (const name of safeReaddir(dir)) {
         if (!name.startsWith(prefix)) continue;
@@ -209,8 +209,8 @@ export async function installUpdate(update, { onProgress, onVerify } = {}) {
         throw new Error('El servidor no tiene un ejecutable publicado para esta plataforma.');
     }
 
-    const target = process.execPath;
-    const tmp = join(dirname(target), `.prisma-agent-update-${process.pid}${platform() === 'win32' ? '.exe' : ''}`);
+    const target = binaryPath();
+    const tmp = join(dirname(target), `.hexprint-agent-update-${process.pid}${platform() === 'win32' ? '.exe' : ''}`);
 
     try {
         const res = await fetch(file.url, { headers: { 'User-Agent': USER_AGENT } });

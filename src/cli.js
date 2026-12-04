@@ -34,27 +34,27 @@ const DEFAULT_URL = 'https://3d.prism.com.ar';
 const HELP = `Hexprint Agent ${VERSION}:
 
 Uso:
-  prisma-agent login [--url ${DEFAULT_URL}] [--name "MacBook de Andy"] [--device] [--enroll CÓDIGO]
+  hexprint-agent login [--url ${DEFAULT_URL}] [--name "MacBook de Andy"] [--device] [--enroll CÓDIGO]
                               --device: sin navegador, con un código que se ingresa en la web (automático en Linux sin pantalla)
                               --enroll: puente vinculado desde el admin (Puentes → Vincular un puente nuevo), sin login
-  prisma-agent logout
-  prisma-agent status
-  prisma-agent sync           Sincronización Drive: ver estado, pausar, cambiar carpeta (sync help)
-  prisma-agent run            Sincroniza la carpeta en primer plano (logs a la terminal)
-  prisma-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «Hexprint Sync»)
-${DEMO_ENABLED ? `  prisma-agent demo [${DEMO_SCENARIOS.join('|')}]
+  hexprint-agent logout
+  hexprint-agent status
+  hexprint-agent sync           Sincronización Drive: ver estado, pausar, cambiar carpeta (sync help)
+  hexprint-agent run            Sincroniza la carpeta en primer plano (logs a la terminal)
+  hexprint-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «Hexprint Sync»)
+${DEMO_ENABLED ? `  hexprint-agent demo [${DEMO_SCENARIOS.join('|')}]
                               Muestra la ventanita con un caso de prueba (no sube nada)
-` : ''}  prisma-agent channel [stable|beta]
+` : ''}  hexprint-agent channel [stable|beta]
                               Canal de actualizaciones de esta computadora (sin argumento: muestra el actual)
-  prisma-agent update         Baja e instala la versión publicada en Prisma (y reinicia el servicio)
-  prisma-agent install        Lo deja corriendo al iniciar sesión (macOS: launchd · Windows: carpeta Inicio · Linux: systemd --user)
-  prisma-agent bridge status  Modo puente: impresoras que ve este agente, conexión y último reporte
-  prisma-agent uninstall
-  prisma-agent --version
+  hexprint-agent update         Baja e instala la versión publicada en Prisma (y reinicia el servicio)
+  hexprint-agent install        Lo deja corriendo al iniciar sesión (macOS: launchd · Windows: carpeta Inicio · Linux: systemd --user)
+  hexprint-agent bridge status  Modo puente: impresoras que ve este agente, conexión y último reporte
+  hexprint-agent uninstall
+  hexprint-agent --version
 
 Perfiles:
-  prisma-agent --profile local login --url https://prism.com.ar
-  prisma-agent --profile local install
+  hexprint-agent --profile local login --url https://prism.com.ar
+  hexprint-agent --profile local install
   También con la variable PRISMA_AGENT_PROFILE=local. Cada perfil tiene su sesión, su
   servicio y sus logs; sin perfil es el agente de siempre.
 `;
@@ -206,7 +206,7 @@ export async function main(argv) {
     }
 }
 
-/** `prisma-agent update`: lo mismo que acepta el diálogo del agente, desde la terminal. */
+/** `hexprint-agent update`: lo mismo que acepta el diálogo del agente, desde la terminal. */
 async function update(local) {
     if (!local?.url) throw new Error(`Sin sesión. Corré \`${COMMAND} login\`.`);
     const token = await getToken(local.url);
