@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { APP_ICON_PNG_BASE64 } from './app-icon.js';
 import { readLocalConfig } from './local-config.js';
 import { mkcertCaPath } from './mkcert.js';
-import { APP_TITLE, COMMAND, PROFILE, profiled } from './profile.js';
+import { APP_TITLE, COMMAND, LEGACY_APP_TITLES, PROFILE, profiled } from './profile.js';
 import { selfCommand } from './runtime.js';
 import { STATE_DIR } from './state.js';
 import { VERSION } from './version.js';
@@ -119,6 +119,7 @@ export function uninstall() {
     if (existsSync(PLIST)) rmSync(PLIST);
     rmSync(SESSION_PLIST, { force: true });
     rmSync(APP, { recursive: true, force: true });
+    removeLegacyApps();
 
     console.log(`✔ Desinstalado. (La sesión sigue: \`${COMMAND} logout\` para cerrarla.)`);
 }
@@ -232,12 +233,21 @@ function infoPlist() {
 `;
 }
 
+/** Borra la app con un nombre anterior, sólo si es la nuestra (tiene nuestro `launcher`). */
+function removeLegacyApps() {
+    for (const title of LEGACY_APP_TITLES) {
+        const old = join(homedir(), 'Applications', `${title}.app`);
+        if (old !== APP && existsSync(join(old, 'Contents', 'MacOS', 'launcher'))) rmSync(old, { recursive: true, force: true });
+    }
+}
+
 /**
  * Crea (o actualiza) «Prism Sync.app»: un bundle mínimo cuyo ejecutable es launcherScript().
  * Lo hace `install` y, para los que instalaron antes de que existiera, el agente al arrancar.
  * Se reescribe sólo si cambió (ej. otra ruta o versión) para no tocar el bundle en cada arranque.
  */
 export function writeLauncherApp() {
+    removeLegacyApps();
     const script = launcherScript();
     const plist = infoPlist();
     const plistPath = join(APP, 'Contents', 'Info.plist');

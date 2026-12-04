@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>com.prisma3d.agent.notify</string>
-    <key>CFBundleName</key><string>Prism Sync</string>
-    <key>CFBundleDisplayName</key><string>Prism Sync</string>
+    <key>CFBundleName</key><string>Hexprint Sync</string>
+    <key>CFBundleDisplayName</key><string>Hexprint Sync</string>
     <key>CFBundleExecutable</key><string>PrismaNotify</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>1</string>

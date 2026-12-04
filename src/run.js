@@ -76,7 +76,7 @@ export async function run() {
     if (process.platform === 'win32') refreshLauncherWindows(local.url);
     ensureOpenShortcut();
 
-    log(`Prisma Agent ${VERSION} started (${local.url})${BRIDGE_ONLY ? ' · sólo puente' : ''}`);
+    log(`Hexprint Agent ${VERSION} started (${local.url})${BRIDGE_ONLY ? ' · sólo puente' : ''}`);
     reportPendingUpdate();
 
     const agent = new Agent(local.url);
@@ -142,7 +142,7 @@ function reportPendingUpdate() {
         }
     } else {
         warn(`Update to ${pending.to} did not take; still on ${VERSION}`);
-        notify(`No se pudo actualizar a la ${pending.to}`, `Sigue la ${VERSION}. Probá desde Mi perfil → Prisma Agent.`, 'error');
+        notify(`No se pudo actualizar a la ${pending.to}`, `Sigue la ${VERSION}. Probá desde Mi perfil → Hexprint Agent.`, 'error');
     }
 }
 
@@ -283,7 +283,7 @@ class Agent {
     async refreshConfig() {
         const token = await getToken(this.baseUrl);
         if (!token) {
-            this.block('auth', `No hay sesión. Iniciala desde el ícono de Prisma o con \`${COMMAND} login\`.`, 'Not logged in; paused until login');
+            this.block('auth', `No hay sesión. Iniciala desde el ícono de Hexprint o con \`${COMMAND} login\`.`, 'Not logged in; paused until login');
             return false;
         }
 
@@ -324,7 +324,7 @@ class Agent {
                 return false;
             }
             if (compareVersions(VERSION, minVersion) < 0) {
-                this.block('version', `Hay que actualizar Prisma Agent (${VERSION} → ${minVersion} o más nueva). No se sube nada hasta entonces.`, `Version ${VERSION} is below the minimum ${minVersion}; paused until updated`);
+                this.block('version', `Hay que actualizar Hexprint Agent (${VERSION} → ${minVersion} o más nueva). No se sube nada hasta entonces.`, `Version ${VERSION} is below the minimum ${minVersion}; paused until updated`);
                 this.maybeUpdate(true);
                 return false;
             }
@@ -604,7 +604,7 @@ class Agent {
         const command = process.platform === 'win32' ? this.updateCommands?.windows : process.platform === 'linux' ? this.updateCommands?.linux : this.updateCommands?.mac;
         warn(`New version available: ${VERSION} → ${latest}${command ? ` (update with: ${command})` : ''}`);
         if (this.config?.notify_desktop ?? true) {
-            notify(`Hay una versión nueva (${latest})`, 'Actualizalo desde Mi perfil → Prisma Agent.');
+            notify(`Hay una versión nueva (${latest})`, 'Actualizalo desde Mi perfil → Hexprint Agent.');
         }
     }
 
@@ -724,7 +724,7 @@ class Agent {
                 label: `Importación de modelos${pending ? ` (${pending})` : ''}`,
                 icon: 'inbox',
                 children: [
-                    { id: 'open_inbox', label: `Ver en Prisma 3D${pending ? ` (${pending})` : ''}`, icon: 'inbox' },
+                    { id: 'open_inbox', label: `Ver en Hexprint${pending ? ` (${pending})` : ''}`, icon: 'inbox' },
                     { id: 'slicer_config', label: 'Configurar carpeta…', icon: 'settings' },
                     { label: 'Últimos subidos', icon: 'recent', children: recent },
                     SEP,
@@ -961,7 +961,7 @@ class Agent {
             if (await this.refreshConfig()) {
                 await this.loadMe(); // el nombre para el saludo (refreshConfig lo pide sin esperar)
                 const user = this.me?.user?.name;
-                notify(user ? `Bienvenido ${user}` : 'Bienvenido', 'Ya podes utilizar Prism Sync', 'success');
+                notify(user ? `Bienvenido ${user}` : 'Bienvenido', 'Ya podes utilizar Hexprint Sync', 'success');
             }
             this.wake?.();
         } catch (err) {
@@ -1389,7 +1389,7 @@ class Agent {
             log(`${name}: already uploaded${result.uploaded_by ? ` by ${result.uploaded_by}` : ''}${result.item_id ? ` (#${result.item_id})` : ''}`);
             // Con `keep` el archivo sigue en la carpeta: avisar en cada arranque sería ruido.
             if (cfg.after_upload !== 'keep') {
-                this.announce('Ya existen Prism Sync', `${name}${result.uploaded_by ? ` (subido por ${result.uploaded_by})` : ''}`);
+                this.announce('Ya existen Hexprint Sync', `${name}${result.uploaded_by ? ` (subido por ${result.uploaded_by})` : ''}`);
             } else if (!this.busyWithOthers(name)) {
                 hideProgress();
             }

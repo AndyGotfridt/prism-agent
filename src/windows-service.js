@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { readLocalConfig } from './local-config.js';
 import { mkcertCaPath } from './mkcert.js';
-import { APP_TITLE, COMMAND, PROFILE, profiled } from './profile.js';
+import { APP_TITLE, LEGACY_APP_TITLES, COMMAND, PROFILE, profiled } from './profile.js';
 import { selfCommand } from './runtime.js';
 import { STATE_DIR, clearPid, runningPid } from './state.js';
 import { TRAY_ICON_ICO_BASE64 } from './tray-icon.js';
@@ -120,6 +120,7 @@ export function setAutostartWindows(enabled, url) {
 export function uninstallWindows() {
     if (existsSync(LAUNCHER)) rmSync(LAUNCHER);
     for (const path of [SESSION_LAUNCHER, SHORTCUT, OPEN_SCRIPT, SHORTCUT_ICON]) rmSync(path, { force: true });
+    removeLegacyShortcuts();
     stopRunning();
 
     console.log(`✔ Desinstalado. (La sesión sigue: \`${COMMAND} logout\` para cerrarla.)`);
@@ -178,6 +179,13 @@ function openScript() {
 
 const utf16 = (text) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
 
+function removeLegacyShortcuts() {
+    for (const title of LEGACY_APP_TITLES) {
+        const old = join(PROGRAMS_DIR, `${title}.lnk`);
+        if (old !== SHORTCUT) rmSync(old, { force: true });
+    }
+}
+
 /**
  * Acceso «Prism Sync» en el menú Inicio (se busca con la tecla Windows y se puede anclar a
  * la barra de tareas). Lo crea `install` y, para los que instalaron antes, el agente al
@@ -189,7 +197,10 @@ export function writeStartMenuShortcut() {
     const script = utf16(openScript());
     const scriptChanged = !existsSync(OPEN_SCRIPT) || !readFileSync(OPEN_SCRIPT).equals(script);
     if (scriptChanged) writeFileSync(OPEN_SCRIPT, script);
-    if (!existsSync(SHORTCUT_ICON)) writeFileSync(SHORTCUT_ICON, Buffer.from(TRAY_ICON_ICO_BASE64, 'base64'));
+    removeLegacyShortcuts();
+    // Se reescribe si cambió: una instalación anterior conserva el ícono viejo.
+    const icon = Buffer.from(TRAY_ICON_ICO_BASE64, 'base64');
+    if (!existsSync(SHORTCUT_ICON) || !readFileSync(SHORTCUT_ICON).equals(icon)) writeFileSync(SHORTCUT_ICON, icon);
     if (!scriptChanged && existsSync(SHORTCUT)) return;
 
     const ps = `

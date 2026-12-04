@@ -42,7 +42,7 @@ export function unitText() {
     const exec = [...selfCommand(), 'run'].map(q).join(' ');
 
     return `[Unit]
-Description=Prisma Agent${PROFILE ? ` (${PROFILE})` : ''}
+Description=Hexprint Agent${PROFILE ? ` (${PROFILE})` : ''}
 After=network-online.target
 Wants=network-online.target
 

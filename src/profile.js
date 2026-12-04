@@ -46,3 +46,6 @@ export const COMMAND = profiled('prisma-agent');
 
 /** Título de los avisos de escritorio (productName de package.json), con el perfil si hay. */
 export const APP_TITLE = PROFILE ? `${PRODUCT_NAME} (${PROFILE})` : PRODUCT_NAME;
+
+/** Nombres anteriores del acceso (Spotlight / menú Inicio): se borran al crear el actual para que no queden dos. */
+export const LEGACY_APP_TITLES = ['Prism Sync', 'Prisma Sync'].map((n) => (PROFILE ? `${n} (${PROFILE})` : n));

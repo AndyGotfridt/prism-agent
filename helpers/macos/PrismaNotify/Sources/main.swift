@@ -107,7 +107,7 @@ guard let data = args[postIndex + 1].data(using: .utf8),
     exit(1)
 }
 
-let title = spec["title"] as? String ?? "Prisma"
+let title = spec["title"] as? String ?? "Hexprint"
 let body = spec["body"] as? String ?? ""
 let origin = spec["origin"] as? String ?? ""
 let wait = spec["wait"] as? Double ?? 300
