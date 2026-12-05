@@ -14,6 +14,14 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.33 (beta) — 2026-12-05
+
+- Nombre visible «HexPrint Sync» → «HexPrint Agent» (`productName`, acceso de macOS y Windows, ayudante de avisos recompilado;
+  el acceso anterior se borra: `LEGACY_APP_TITLES`).
+- «Cerrar sesión» en el menú del ícono: confirma (si hay ventanita), frena importación, puente y Drive, revoca y reinicia el
+  servicio, que abre la bienvenida.
+- Sin probar el cierre de sesión en un equipo ni en Windows.
+
 ## 1.1.32 (beta) — 2026-12-05
 
 - Bienvenida local (`src/welcome-ui.js`) al arrancar sin sesión y desde «Iniciar sesión»: dirección del taller, login en el
