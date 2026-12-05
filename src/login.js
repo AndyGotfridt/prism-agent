@@ -1,15 +1,60 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, renameSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { hostname, platform, userInfo } from 'node:os';
+import { join } from 'node:path';
 import { Api } from './api.js';
 import { deleteToken, getToken, setToken } from './keychain.js';
 import { readLocalConfig, writeLocalConfig } from './local-config.js';
 import { openUrl } from './notify.js';
+import { STATE_DIR } from './state.js';
 import { VERSION, compareVersions } from './version.js';
 
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 
 const base64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** Comprueba que la dirección sea un HexPrint compatible y devuelve el cliente sin sesión. */
+export async function checkServer(baseUrl) {
+    const api = new Api(baseUrl);
+    const { data: ping } = await api.get('/ping');
+    if (ping?.app !== 'prisma-3d') {
+        throw new Error(`${baseUrl} no parece ser HexPrint.`);
+    }
+    if (compareVersions(VERSION, ping.min_agent_version) < 0) {
+        throw new Error(`Esta versión del agente (${VERSION}) es vieja: el servidor pide ${ping.min_agent_version} o más nueva.`);
+    }
+
+    return api;
+}
+
+/** Datos de esta computadora para pedir un código de vinculación. */
+export function deviceMeta(name) {
+    return { device_name: name || defaultDeviceName(), hostname: hostname(), platform: platform(), agent_version: VERSION };
+}
+
+/** Guarda el token y la dirección. Si cambió de taller, aparta lo que se recordaba de la sincronización con Drive. */
+export async function saveSession(baseUrl, data) {
+    const previous = readLocalConfig()?.url;
+    if (previous && previous !== baseUrl) setAsideDriveCache(previous);
+    await setToken(baseUrl, data.token);
+    writeLocalConfig({ url: baseUrl, device_id: data.device_id, device_name: data.device_name });
+}
+
+/**
+ * La memoria de cada sincronización se guarda por número, y en otro taller el mismo número es otra cosa
+ * (o la misma, con otros archivos en Drive): se aparta, no se borra, y la primera revisión arranca de cero.
+ */
+export function setAsideDriveCache(previousUrl) {
+    const dir = join(STATE_DIR, 'drive-sync');
+    if (!existsSync(dir)) return;
+    const host = previousUrl.replace(/^https?:\/\//, '').replace(/[^a-z0-9.-]/gi, '_');
+    try {
+        renameSync(dir, `${dir}.${host}.${Date.now()}`);
+    } catch (err) {
+        throw new Error(`No se pudo apartar la memoria de sincronización anterior (${err.message}).`);
+    }
+}
 
 /**
  * `hexprint-agent login`: Authorization Code + PKCE con redirect a loopback (RFC 8252/7636).
@@ -18,15 +63,7 @@ const base64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\
  */
 export async function login({ url, name, ...options }) {
     const baseUrl = url.replace(/\/+$/, '');
-    const api = new Api(baseUrl);
-
-    const { data: ping } = await api.get('/ping');
-    if (ping?.app !== 'prisma-3d') {
-        throw new Error(`${baseUrl} no parece ser HexPrint.`);
-    }
-    if (compareVersions(VERSION, ping.min_agent_version) < 0) {
-        throw new Error(`Esta versión del agente (${VERSION}) es vieja: el servidor pide ${ping.min_agent_version} o más nueva.`);
-    }
+    const api = await checkServer(baseUrl);
 
     // Puente vinculado desde el admin: código de enrolamiento ya aprobado, sin navegador ni código que ingresar.
     if (options.enroll) {
@@ -79,8 +116,7 @@ export async function login({ url, name, ...options }) {
 
     // Si había otra sesión en esta misma URL, se reemplaza (el dispositivo viejo queda
     // en la web para revocarlo).
-    await setToken(baseUrl, data.token);
-    writeLocalConfig({ url: baseUrl, device_id: data.device_id, device_name: data.device_name });
+    await saveSession(baseUrl, data);
 
     console.log(`✔ Conectado como «${data.device_name}». El token vence el ${new Date(data.expires_at).toLocaleDateString()}.`);
     if (!options.quiet) {
@@ -120,8 +156,7 @@ async function loginWithCode({ api, baseUrl, name, options }) {
     }
     if (!data) throw new Error('Pasaron 10 minutos sin autorizar. Volvé a intentar.');
 
-    await setToken(baseUrl, data.token);
-    writeLocalConfig({ url: baseUrl, device_id: data.device_id, device_name: data.device_name });
+    await saveSession(baseUrl, data);
 
     console.log(`✔ Conectado como «${data.device_name}». El token vence el ${new Date(data.expires_at).toLocaleDateString()}.`);
     if (!options.quiet) {
@@ -143,8 +178,7 @@ async function loginWithEnrollment({ api, baseUrl, code, options }) {
     }
     if (!data?.token) throw new Error('El código de enrolamiento no es válido.');
 
-    await setToken(baseUrl, data.token);
-    writeLocalConfig({ url: baseUrl, device_id: data.device_id, device_name: data.device_name });
+    await saveSession(baseUrl, data);
 
     console.log(`✔ Puente vinculado como «${data.device_name}». El token vence el ${new Date(data.expires_at).toLocaleDateString()}.`);
     if (!options.quiet) {

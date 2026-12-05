@@ -25,6 +25,7 @@ import { formatMb, remaining } from './format.js';
 import { uploadFile, waitForAnalysis } from './uploader.js';
 import { DriveSyncRunner } from './drive-sync.js';
 import { ConfigUi } from './config-ui.js';
+import { WelcomeUi } from './welcome-ui.js';
 import { LOG_PATH as MAC_LOG, isInstalledMac, runningUnderLaunchd, setAutostartMac, stopServiceUntilLogin, writeLauncherApp } from './launchd.js';
 import { WINDOWS_LOG, isInstalledWindows, refreshLauncherWindows, restartWindows, setAutostartWindows, writeStartMenuShortcut } from './windows-service.js';
 import { AUTOSTART_SUPPORTED, setAutostart } from './autostart.js';
@@ -55,7 +56,7 @@ export function expandHome(path) {
 }
 
 /**
- * `prisma-agent run`: el ciclo del agente. Es «tonto» a propósito: vigila, sube y avisa;
+ * `prisma-agent run`: el ciclo del agente. Es «tonto» a propósito: importa, sube y avisa;
  * todo el análisis vive en el server. La carpeta es la cola (sin base local): al arrancar
  * se procesa lo que haya quedado.
  */
@@ -162,6 +163,11 @@ function reportPendingUpdate() {
     }
 }
 
+/** Hay dónde abrir un navegador (en Linux sin pantalla se sigue usando la terminal). */
+function hasDisplay() {
+    return process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+}
+
 class Agent {
     constructor(baseUrl) {
         this.baseUrl = baseUrl;
@@ -198,8 +204,22 @@ class Agent {
         this.driveSyncList = []; // sincronizaciones de esta computadora (GET /drive-syncs), para el submenú del ícono
         this.driveSyncListAt = 0;
         this.driveSyncDenied = false; // sin permiso de Drive (403): el submenú no aparece
+        this.driveModule = true; // el taller tiene las carpetas a Drive (`modules` de /config; un server viejo no lo manda)
+        // Bienvenida (dirección del taller, iniciar sesión o QR): se abre sola al arrancar sin sesión.
+        this.welcomeUi = new WelcomeUi({
+            info: () => ({
+                url: this.baseUrl,
+                connected: this.config !== null && this.blocked !== 'auth',
+                user: this.me?.user?.name ?? null,
+                folder: this.config?.watch_folder ?? null,
+                drive: this.driveModule,
+            }),
+            onConnected: (url) => this.afterLogin(url),
+            onOpenConfig: (tab) => this.openConfig(tab),
+        });
         // Pantalla local para dar de alta/ajustar carpetas sin abrir la web (se levanta al abrirla).
         this.configUi = new ConfigUi(() => this.api, {
+            drive: () => this.driveModule,
             progress: () => this.driveSync.progress(),
             prefs: { get: readPrefs, set: writePrefs, onChange: () => this.showDriveProgress() },
             logPath: () => {
@@ -266,7 +286,12 @@ class Agent {
     async start() {
         // Primera config: si no hay token o es inválido, espera a que se haga login.
         // Si se inicia sesión desde el ícono, `wake()` corta la espera.
+        let welcomed = false;
         while (!(await this.refreshConfig())) {
+            if (!welcomed && this.blocked === 'auth' && hasDisplay()) {
+                welcomed = true;
+                this.openWelcome();
+            }
             await new Promise((resolve) => {
                 this.wake = resolve;
                 setTimeout(resolve, AUTH_RETRY_MS);
@@ -347,6 +372,7 @@ class Agent {
 
             this.config = config;
             this.inboxUrl = res.data.inbox_url;
+            this.driveModule = res.data.modules?.agent_drive_sync !== false;
             this.loadMe();
         }
 
@@ -366,7 +392,7 @@ class Agent {
         }
 
         // Carpetas → Drive: sólo reinicia las que cambiaron.
-        if (!BRIDGE_ONLY) await this.driveSync.configure(this.config.drive_syncs ?? []);
+        if (!BRIDGE_ONLY) await this.driveSync.configure(this.driveModule ? (this.config.drive_syncs ?? []) : []);
 
         return true;
     }
@@ -792,7 +818,7 @@ class Agent {
     /** «Sincronización Drive»: una entrada por sincronización de esta computadora, con sus ajustes rápidos. */
     driveSyncMenu() {
         const mine = this.driveSyncList.filter((s) => s.this_device);
-        if (this.driveSyncDenied) return [];
+        if (this.driveSyncDenied || !this.driveModule) return [];
 
         const entries = mine.map((s) => {
             const running = this.driveSyncText?.startsWith(`Drive · ${s.name}:`);
@@ -897,10 +923,7 @@ class Agent {
             return;
         }
         if (action === 'dsync:config' || action === 'slicer_config') {
-            this.configUi
-                .ensure()
-                .then((url) => openUrl(`${url}#${action === 'slicer_config' ? 'slicer' : 'drive'}`))
-                .catch((err) => notify('Sincronización Drive', `No se pudo abrir la configuración: ${err.message}`, 'error'));
+            this.openConfig(action === 'slicer_config' ? 'slicer' : 'drive');
 
             return;
         }
@@ -961,25 +984,47 @@ class Agent {
         }
     }
 
+    /** Con la sesión recién guardada (desde donde sea): retoma sin reiniciar. */
+    async afterLogin(url) {
+        this.baseUrl = url;
+        this.etag = null;
+        this.authNotified = false;
+        if (await this.refreshConfig()) {
+            await this.loadMe(); // el nombre para el saludo (refreshConfig lo pide sin esperar)
+            const user = this.me?.user?.name;
+            notify(user ? `Bienvenido ${user}` : 'Bienvenido', 'Ya podes utilizar HexPrint Sync', 'success');
+        }
+        this.wake?.();
+        this.refreshTray();
+    }
+
+    openWelcome() {
+        this.welcomeUi
+            .ensure()
+            .then((url) => openUrl(url))
+            .catch((err) => notify('No se pudo abrir la bienvenida', err.message, 'error'));
+    }
+
+    openConfig(tab) {
+        this.configUi
+            .ensure()
+            .then((url) => openUrl(`${url}#${tab}`))
+            .catch((err) => notify('Configuración', `No se pudo abrir: ${err.message}`, 'error'));
+    }
+
     /**
      * «Iniciar sesión…» del ícono (o del aviso de sesión vencida): el mismo login de
      * `prisma-agent login` (abre el navegador para autorizar) contra el Prisma de este agente.
      * Al volver, retoma sin reiniciar: relee la config y arranca a vigilar.
      */
     async loginFromTray() {
+        if (hasDisplay()) return this.openWelcome();
         if (this.loggingIn) return;
         this.loggingIn = true;
         this.refreshTray();
         try {
             await login({ url: this.baseUrl, quiet: true });
-            this.etag = null;
-            this.authNotified = false;
-            if (await this.refreshConfig()) {
-                await this.loadMe(); // el nombre para el saludo (refreshConfig lo pide sin esperar)
-                const user = this.me?.user?.name;
-                notify(user ? `Bienvenido ${user}` : 'Bienvenido', 'Ya podes utilizar HexPrint Sync', 'success');
-            }
-            this.wake?.();
+            await this.afterLogin(this.baseUrl);
         } catch (err) {
             warn(`Login failed: ${err.message}`);
             notify('No se pudo iniciar sesión', err.message, 'error');

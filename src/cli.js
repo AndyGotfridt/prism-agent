@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { Api, ApiError } from './api.js';
 import { getToken } from './keychain.js';
 import { install as installMac, isInstalledMac, restartMac, startMac, uninstall as uninstallMac, LOG_PATH as MAC_LOG } from './launchd.js';
-import { CONFIG_PATH, readLocalConfig } from './local-config.js';
-import { login, logout } from './login.js';
+import { CONFIG_PATH, readLocalConfig, writeLocalConfig } from './local-config.js';
+import { login, logout, setAsideDriveCache } from './login.js';
 import { mkcertCaPath } from './mkcert.js';
 import { APP_TITLE, COMMAND, PROFILE } from './profile.js';
 import { expandHome, run } from './run.js';
@@ -37,6 +37,8 @@ Uso:
   hexprint-agent login [--url ${DEFAULT_URL}] [--name "MacBook de Andy"] [--device] [--enroll CÓDIGO]
                               --device: sin navegador, con un código que se ingresa en la web (automático en Linux sin pantalla)
                               --enroll: puente vinculado desde el admin (Puentes → Vincular un puente nuevo), sin login
+  hexprint-agent setup --url <dirección>
+                              Deja anotada la dirección del taller; la sesión se inicia en la pantalla de bienvenida
   hexprint-agent logout
   hexprint-agent status
   hexprint-agent sync           Sincronización Drive: ver estado, pausar, cambiar carpeta (sync help)
@@ -119,6 +121,18 @@ export async function main(argv) {
             const url = typeof opts.url === 'string' ? opts.url : DEFAULT_URL;
             reexecWithExtraCaIfNeeded(url, argv);
             return login({ url, name: typeof opts.name === 'string' ? opts.name : null, quiet: opts.quiet === true, device: opts.device === true, enroll: typeof opts.enroll === 'string' ? opts.enroll : null });
+        }
+        case 'setup': {
+            if (typeof opts.url !== 'string') throw new Error('Falta --url.');
+            const url = opts.url.replace(/\/+$/, '');
+            if (local?.url === url) return;
+            if (local?.device_id) {
+                reexecWithExtraCaIfNeeded(local.url, argv);
+                await logout();
+            }
+            if (local?.url) setAsideDriveCache(local.url);
+            writeLocalConfig({ url });
+            return;
         }
         case 'logout':
             reexecWithExtraCaIfNeeded(local?.url, argv);

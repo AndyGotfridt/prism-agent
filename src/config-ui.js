@@ -15,7 +15,8 @@ import { warn } from './log.js';
  */
 export class ConfigUi {
     /** @param {() => import('./api.js').Api | null} getApi */
-    constructor(getApi, { onChange, logPath, progress, prefs } = {}) {
+    constructor(getApi, { onChange, logPath, progress, prefs, drive } = {}) {
+        this.drive = drive ?? (() => true);
         this.getApi = getApi;
         this.logPath = logPath ?? (() => null);
         this.progress = progress ?? (() => ({}));
@@ -69,6 +70,12 @@ export class ConfigUi {
         if (path === '' && req.method === 'GET') {
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
             res.end(PAGE);
+            return;
+        }
+
+        if (path === 'api/modules' && req.method === 'GET') {
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ drive: this.drive() }));
             return;
         }
 
@@ -541,6 +548,13 @@ async function loadPrefs(){ try { var p = await call('GET','prefs'); if(document
 loadPrefs(); setInterval(loadPrefs, 4000);
 load(); setInterval(load, 5000); loadProgress(); setInterval(loadProgress, 1000);
 setTab(location.hash === '#logs' ? 'logs' : location.hash === '#drive' ? 'folders' : 'slicer');
+// Sin las carpetas a Drive en el taller, su pestaña no existe.
+call('GET','modules').then(function(m){
+  if(m.drive) return;
+  $('tab-folders').hidden = true; $('tab-folders').style.display = 'none'; $('lArea').style.display = 'none';
+  document.title = 'Configuración · HexPrint Agent';
+  if(!$('view-folders').hidden) setTab('slicer');
+}).catch(function(){});
 </script></body></html>`
     // bun build pasa lo no-ASCII de un String.raw a escapes \uXXXX y String.raw los deja literales
     // (se veía «Sincronizaci\u00F3n»): se decodifican acá. La página no usa \u a propósito.
