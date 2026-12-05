@@ -14,6 +14,15 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.32 (beta) — 2026-12-05
+
+- Bienvenida local (`src/welcome-ui.js`) al arrancar sin sesión y desde «Iniciar sesión»: dirección del taller, login en el
+  navegador o QR (device flow; el servidor manda `qr_svg`, sin él se muestra el código). Linux sin pantalla sigue por terminal.
+- Comando `setup --url` para los instaladores: deja la dirección y la sesión se inicia en la bienvenida.
+- Respeta `modules.agent_drive_sync` de `/config`: sin él no hay menú, pestaña ni sincronización con Drive.
+- Al cambiar de taller se aparta (renombra) la caché `drive-sync`.
+- Sin probar un inicio de sesión real ni el QR con un celular; sin probar en Windows.
+
 ## 1.1.31 (beta) — 2026-12-04
 
 - Marca escrita «HexPrint» en textos de CLI, ventanas, avisos, `productName` y ayudante de macOS (recompilado).
