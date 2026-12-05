@@ -15,12 +15,12 @@ import { CHANNELS, readPrefs, updateChannel, writePrefs } from './prefs.js';
 import { Bridge } from './bridge/bridge.js';
 import { isInstalledLinux, refreshUnit, runningUnderSystemd, LINUX_LOG } from './systemd.js';
 import { DEMO_ENABLED, runDemo } from './demo.js';
-import { login } from './login.js';
+import { login, logout } from './login.js';
 import { pickFile, pickFolder } from './folder-picker.js';
 import { APP_TITLE, COMMAND, PROFILE } from './profile.js';
 import { renameBinary } from './rename-binary.js';
 import { STATE_DIR, clearPid, otherAgentPid, writePid } from './state.js';
-import { canSelfUpdate, askToUpdate, changeVerb, cleanupOldBinary, consumePending, installUpdate, isSnoozed, markPending, snooze, wantsChange } from './updater.js';
+import { canSelfUpdate, askConfirm, askToUpdate, changeVerb, cleanupOldBinary, consumePending, installUpdate, isSnoozed, markPending, snooze, wantsChange } from './updater.js';
 import { formatMb, remaining } from './format.js';
 import { uploadFile, waitForAnalysis } from './uploader.js';
 import { DriveSyncRunner } from './drive-sync.js';
@@ -89,7 +89,7 @@ export async function run() {
 }
 
 /**
- * Acceso para volver a abrirlo después de «Salir» («Prism Sync.app» en ~/Applications, o en el
+ * Acceso para volver a abrirlo después de «Salir» («HexPrint Agent.app» en ~/Applications, o en el
  * menú Inicio de Windows). Lo crea `install`; acá, para los que instalaron antes de que
  * existiera y lo reciben con la actualización. Sólo el ejecutable instalado: corriendo desde el
  * código no tiene que dejar un acceso a Node.
@@ -739,7 +739,7 @@ class Agent {
                 { label: `${APP_TITLE} ${VERSION}`, disabled: true },
             ],
         };
-        const footer = [SEP, settings, { id: 'quit', label: 'Salir', icon: 'quit' }];
+        const footer = [SEP, settings, ...(this.blocked === 'auth' ? [] : [{ id: 'logout', label: 'Cerrar sesión', icon: 'login' }]), { id: 'quit', label: 'Salir', icon: 'quit' }];
 
         // Sin sesión, lo único que sirve es iniciarla.
         if (this.blocked === 'auth') {
@@ -953,6 +953,9 @@ class Agent {
             case 'login':
                 this.loginFromTray();
                 break;
+            case 'logout':
+                this.logoutFromTray().catch((err) => notify('No se pudo cerrar la sesión', err.message, 'error'));
+                break;
             case 'quit':
                 this.quit();
                 break;
@@ -992,10 +995,43 @@ class Agent {
         if (await this.refreshConfig()) {
             await this.loadMe(); // el nombre para el saludo (refreshConfig lo pide sin esperar)
             const user = this.me?.user?.name;
-            notify(user ? `Bienvenido ${user}` : 'Bienvenido', 'Ya podes utilizar HexPrint Sync', 'success');
+            notify(user ? `Bienvenido ${user}` : 'Bienvenido', 'Ya podés usar HexPrint Agent', 'success');
         }
         this.wake?.();
         this.refreshTray();
+    }
+
+    /**
+     * «Cerrar sesión» del ícono: revoca la sesión y deja todo quieto. Instalado como servicio se reinicia (arranca
+     * limpio y abre la bienvenida); corriendo a mano, queda esperando un nuevo inicio de sesión.
+     */
+    async logoutFromTray() {
+        const sure = await askConfirm({
+            title: '¿Cerrar sesión?',
+            text: 'Esta computadora deja de importar y sincronizar hasta que vuelvas a conectarla.',
+            confirmLabel: 'Cerrar sesión',
+        });
+        if (!sure) return;
+
+        await this.watcher?.close();
+        this.watcher = null;
+        this.watchKey = null;
+        this.bridge?.stop('se cerró la sesión');
+        await this.driveSync.stopAll();
+        await logout();
+        log('Logged out from the tray icon');
+
+        const restarts = process.platform === 'win32' ? restartWindows() : isInstalledMac() || runningUnderLaunchd() || isInstalledLinux() || runningUnderSystemd();
+        if (restarts) {
+            stopTray();
+            hideProgress();
+            process.exit(0);
+        }
+
+        this.config = null;
+        this.etag = null;
+        this.block('auth', 'Se cerró la sesión', 'Logged out; paused until login');
+        this.openWelcome();
     }
 
     openWelcome() {
@@ -1450,7 +1486,7 @@ class Agent {
             log(`${name}: already uploaded${result.uploaded_by ? ` by ${result.uploaded_by}` : ''}${result.item_id ? ` (#${result.item_id})` : ''}`);
             // Con `keep` el archivo sigue en la carpeta: avisar en cada arranque sería ruido.
             if (cfg.after_upload !== 'keep') {
-                this.announce('Ya existen HexPrint Sync', `${name}${result.uploaded_by ? ` (subido por ${result.uploaded_by})` : ''}`);
+                this.announce('Ya está en HexPrint', `${name}${result.uploaded_by ? ` (subido por ${result.uploaded_by})` : ''}`);
             } else if (!this.busyWithOthers(name)) {
                 hideProgress();
             }

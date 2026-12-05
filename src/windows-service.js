@@ -16,7 +16,7 @@ const STARTUP_DIR = join(PROGRAMS_DIR, 'Startup');
 const LAUNCHER = join(STARTUP_DIR, `${profiled('prisma-agent')}.vbs`);
 /** Lanzador para `start` con el inicio automático apagado (no está en Inicio: no arranca al iniciar sesión). */
 const SESSION_LAUNCHER = join(STATE_DIR, 'run.vbs');
-/** Acceso «Prism Sync» del menú Inicio → open.vbs (corre `start` y avisa si no arrancó). */
+/** Acceso «HexPrint Agent» del menú Inicio → open.vbs (corre `start` y avisa si no arrancó). */
 const SHORTCUT = join(PROGRAMS_DIR, `${APP_TITLE}.lnk`);
 export const START_MENU_SHORTCUT = SHORTCUT;
 const OPEN_SCRIPT = join(STATE_DIR, 'open.vbs');
@@ -187,7 +187,7 @@ function removeLegacyShortcuts() {
 }
 
 /**
- * Acceso «Prism Sync» en el menú Inicio (se busca con la tecla Windows y se puede anclar a
+ * Acceso «HexPrint Agent» en el menú Inicio (se busca con la tecla Windows y se puede anclar a
  * la barra de tareas). Lo crea `install` y, para los que instalaron antes, el agente al
  * arrancar. El .lnk se arma por COM (WScript.Shell) desde PowerShell; las rutas van por
  * variables de entorno, sin nada que escapar.

@@ -158,6 +158,18 @@ export async function askToUpdate({ headline, message, timeoutSeconds = 600 }) {
     return askNative({ title: APP_TITLE, message: `${headline}. ${message}`, timeoutSeconds });
 }
 
+/** Confirmación en la ventanita del agente. Donde no hay ventanita, vale el clic que ya se hizo en el menú. */
+export async function askConfirm({ title, text, confirmLabel }) {
+    if (!progressSupported()) return true;
+    const action = await askInPopup({
+        title,
+        text,
+        actions: [{ id: 'yes', label: confirmLabel }, { id: 'no', label: 'Cancelar' }],
+        timeoutMs: 120_000,
+    });
+    return action === 'yes';
+}
+
 function askNative({ title, message, timeoutSeconds }) {
     return new Promise((resolve) => {
         if (platform() === 'darwin') {

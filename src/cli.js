@@ -43,7 +43,7 @@ Uso:
   hexprint-agent status
   hexprint-agent sync           Sincronización Drive: ver estado, pausar, cambiar carpeta (sync help)
   hexprint-agent run            Sincroniza la carpeta en primer plano (logs a la terminal)
-  hexprint-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «HexPrint Sync»)
+  hexprint-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «HexPrint Agent»)
 ${DEMO_ENABLED ? `  hexprint-agent demo [${DEMO_SCENARIOS.join('|')}]
                               Muestra la ventanita con un caso de prueba (no sube nada)
 ` : ''}  hexprint-agent channel [stable|beta]
@@ -296,7 +296,7 @@ async function status(local) {
         console.log(`Usuario:      ${me.user.name} <${me.user.email}>`);
         console.log(`Dispositivo:  ${me.device.name} (#${me.device.id})`);
         console.log(`Token vence:  ${me.token_expires_at ? new Date(me.token_expires_at).toLocaleDateString() : 'nunca'}`);
-        console.log(`HexPrint Sync: ${me.inbox_url}`);
+        console.log(`Por importar: ${me.inbox_url}`);
         console.log('Configuración efectiva:');
         for (const [k, v] of Object.entries(cfg.config)) {
             console.log(`  ${k.padEnd(20)} ${JSON.stringify(v)}`);
