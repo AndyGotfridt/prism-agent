@@ -90,7 +90,7 @@ function card(s){
   ]);
   c.append(head);
   c.append(progBox(s));
-  c.append(el('div',{className:'path',textContent:s.files_count+' '+T['drive.files']++(s.this_device?'':' · '+T['drive.on_device']+' '+s.device)}));
+  c.append(el('div',{className:'path',textContent:s.files_count+' '+T['drive.files']+(s.this_device?'':' · '+T['drive.on_device']+' '+s.device)}));
   if(s.last_error){ var le = el('div',{className:'msg bad'}); le.style.display='flex'; le.style.gap='6px'; le.append(ic('warn'), document.createTextNode(s.last_error)); c.append(le); }
   if(s.conflicts_count>0){
     c.append(el('div',{className:'msg bad',textContent:T['drive.conflicts'].replace('{n}',s.conflicts_count)}));
