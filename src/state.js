@@ -3,16 +3,17 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { ensureDir } from './fs-util.js';
 import { homedir, platform } from 'node:os';
 import { basename, join } from 'node:path';
+import { CONFIG_DIR } from './paths.js';
 import { profiled } from './profile.js';
 
 /**
  * Carpeta de estado del agente (PID y, en Windows, logs y lanzador).
- * macOS/Linux: ~/.config/prisma-agent · Windows: %LOCALAPPDATA%\prisma-agent
- * (con perfil: prisma-agent-<perfil>).
+ * macOS/Linux: ~/.config/hexprint-agent (ver paths.js) · Windows: %LOCALAPPDATA%\prisma-agent, que no se mueve
+ * porque ahí adentro vive el ejecutable en uso. Con perfil, el nombre termina en -<perfil>.
  */
 export const STATE_DIR = platform() === 'win32'
     ? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), profiled('prisma-agent'))
-    : join(homedir(), '.config', profiled('prisma-agent'));
+    : CONFIG_DIR;
 
 const PID_FILE = join(STATE_DIR, 'agent.pid');
 

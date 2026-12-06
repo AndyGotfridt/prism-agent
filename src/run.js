@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { ensureDir } from './fs-util.js';
 import { homedir } from 'node:os';
@@ -19,6 +20,7 @@ import { login, logout } from './login.js';
 import { pickFile, pickFolder } from './folder-picker.js';
 import { APP_TITLE, COMMAND, PROFILE } from './profile.js';
 import { renameBinary } from './rename-binary.js';
+import { selfCommand } from './runtime.js';
 import { STATE_DIR, clearPid, otherAgentPid, writePid } from './state.js';
 import { canSelfUpdate, askConfirm, askToUpdate, changeVerb, cleanupOldBinary, consumePending, installUpdate, isSnoozed, markPending, snooze, wantsChange } from './updater.js';
 import { formatMb, remaining } from './format.js';
@@ -35,8 +37,8 @@ const UPLOADED_DIR = 'Subidos';
 const ERROR_DIR = 'Error';
 const AUTH_RETRY_MS = 60_000;
 const COMMANDS_EVERY_MS = 10_000;
-/** PRISMA_AGENT_BRIDGE_ONLY=1 (contenedor del puente): sólo puente; sin bandeja del slicer ni carpetas a Drive. */
-const BRIDGE_ONLY = process.env.PRISMA_AGENT_BRIDGE_ONLY === '1';
+/** HEXPRINT_AGENT_BRIDGE_ONLY=1 (contenedor del puente): sólo puente; sin bandeja del slicer ni carpetas a Drive. */
+const BRIDGE_ONLY = process.env.HEXPRINT_AGENT_BRIDGE_ONLY === '1';
 const HOUR_MS = 60 * 60 * 1000;
 const RECENT_FILE = join(STATE_DIR, 'recent.json');
 const RECENT_MAX = 5;
@@ -734,6 +736,7 @@ class Agent {
                     }]
                     : []),
                 { id: 'open_log', label: 'Ver logs', icon: 'log' },
+                { id: 'uninstall', label: 'Desinstalar…', icon: 'quit' },
                 SEP,
                 ...(user ? [{ label: user.email, disabled: true }] : []),
                 { label: `${APP_TITLE} ${VERSION}`, disabled: true },
@@ -956,6 +959,9 @@ class Agent {
             case 'logout':
                 this.logoutFromTray().catch((err) => notify('No se pudo cerrar la sesión', err.message, 'error'));
                 break;
+            case 'uninstall':
+                this.uninstallFromTray().catch((err) => notify('No se pudo desinstalar', err.message, 'error'));
+                break;
             case 'quit':
                 this.quit();
                 break;
@@ -1032,6 +1038,37 @@ class Agent {
         this.etag = null;
         this.block('auth', 'Se cerró la sesión', 'Logged out; paused until login');
         this.openWelcome();
+    }
+
+    /**
+     * «Desinstalar» del ícono: confirma, cierra la sesión y le pasa la limpieza a otro proceso, que da de baja el
+     * servicio (y con eso termina a este). Hacerlo acá mismo cortaría la desinstalación a la mitad.
+     */
+    async uninstallFromTray() {
+        const sure = await askConfirm({
+            title: '¿Desinstalar HexPrint Agent?',
+            text: 'Se cierra la sesión y se quita de esta computadora. Tus carpetas y archivos no se tocan.',
+            confirmLabel: 'Desinstalar',
+        });
+        if (!sure) return;
+
+        await this.watcher?.close();
+        this.watcher = null;
+        this.bridge?.stop('se desinstala el agente');
+        await this.driveSync.stopAll();
+        // Con perfil, el proceso hijo lo hereda por PRISMA_AGENT_PROFILE.
+        if (await getToken(this.baseUrl)) await logout();
+        log('Uninstalling from the tray icon');
+        notify('Desinstalando HexPrint Agent', 'Para volver a usarlo, instalalo desde Mi perfil en tu taller.', 'success');
+
+        const [cmd, ...pre] = selfCommand();
+        spawn(cmd, [...pre, 'uninstall', '--purge'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        // Si corría a mano (sin servicio que lo termine), se cierra solo.
+        setTimeout(() => {
+            stopTray();
+            hideProgress();
+            process.exit(0);
+        }, 5000);
     }
 
     openWelcome() {

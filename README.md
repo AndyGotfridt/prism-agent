@@ -84,6 +84,7 @@ configuración la relee cada 5 minutos.
 | `prisma-agent logout` | Lo desconecta y borra el token del Keychain |
 | `prisma-agent status` | Usuario, dispositivo, configuración efectiva y lo que quedó sin subir |
 | `prisma-agent run` | Corre en primer plano con logs en la terminal (para probar) |
+| «Desinstalar…» (ícono → Ajustes) | Cierra la sesión y corre `uninstall --purge`. No toca las carpetas del usuario. |
 | `prisma-agent start` | Lo abre en segundo plano si está cerrado (sale con código 3 si ya estaba abierto). Es lo que corre el acceso «HexPrint Agent» (ver Volver a abrirlo) |
 | `prisma-agent demo [escenario]` | Muestra la ventanita con un caso de prueba (no sube nada). Sólo desarrollo, ver Probarla |
 | `prisma-agent update` | Baja e instala la versión publicada en Prisma y reinicia el servicio |

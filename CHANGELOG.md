@@ -16,6 +16,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 
 ## 1.1.33 (beta) — 2026-12-05
 
+- La configuración pasa a `~/.config/hexprint-agent`; la anterior se mueve sola y queda un acceso con el nombre viejo.
 - Nombre visible «HexPrint Sync» → «HexPrint Agent» (`productName`, acceso de macOS y Windows, ayudante de avisos recompilado;
   el acceso anterior se borra: `LEGACY_APP_TITLES`).
 - «Cerrar sesión» en el menú del ícono: confirma (si hay ventanita), frena importación, puente y Drive, revoca y reinicia el
@@ -120,7 +121,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Puente: el progreso del envío informa dos pasos (`phase` en `POST /bridge/commands/{id}/progress`): `download` (server → puente) y `upload` (puente → impresora).
 - Puente: durante `ftp.put`/`ftp.get` se pausa el `pushall` MQTT de todas las impresoras (`MqttLink.quiet()`); al terminar pide un estado completo. Una A1 con FTPS + MQTT + cámara dejaba de contestar.
 - Puente: la cámara loguea «en vivo» recién con el primer frame (antes al abrir la sesión) y `camera.watch` falla si la impresora no está conectada por MQTT.
-- Modo sólo puente (`PRISMA_AGENT_BRIDGE_ONLY=1`): `notify()` no hace nada y se descartan avisos de escritorio, selector de carpeta, demo, contadores y Drive que llegan de `/commands`.
+- Modo sólo puente (`HEXPRINT_AGENT_BRIDGE_ONLY=1`): `notify()` no hace nada y se descartan avisos de escritorio, selector de carpeta, demo, contadores y Drive que llegan de `/commands`.
 
 ## 1.1.18 (beta) — 2026-11-09
 
@@ -200,7 +201,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
     tenga nada en curso. Antes, en un contenedor (sin ventanita) la pregunta nunca se contestaba y se posponía 24 h para siempre.
   - `now` («Actualizar ahora» desde Administración → Prisma Agent → Puentes): marca de tiempo que se atiende una sola vez; relee `/config` y
     cambia de versión sin preguntar (`handleUpdateCommand`).
-- Contenedor del puente (`PRISMA_AGENT_BRIDGE_ONLY=1` + `/.dockerenv`): después de instalar, el proceso termina y Docker lo relanza
+- Contenedor del puente (`HEXPRINT_AGENT_BRIDGE_ONLY=1` + `/.dockerenv`): después de instalar, el proceso termina y Docker lo relanza
   (`restart: unless-stopped`); antes quedaba bajado pero sin usarse hasta reiniciar a mano. Con `PRISMA_VERSION` fijada en el contenedor el
   entrypoint descarta el binario nuevo al reiniciar: dejarla vacía para actualizar solo.
 
@@ -227,7 +228,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - **Enrolamiento de puentes**: `login --enroll <código>` canjea en `device/token` un código de un solo uso (24 h) que un admin
   genera en Administración → Prisma Agent → Puentes → «Vincular un puente nuevo». El dispositivo nace con el puente prendido, sin
   navegador ni `/agent/link`. Pensado para el contenedor (`PRISMA_ENROLL_CODE`).
-- **Modo sólo puente**: `PRISMA_AGENT_BRIDGE_ONLY=1` hace que `startWatcher()` no haga nada y no se configuren las carpetas a Drive
+- **Modo sólo puente**: `HEXPRINT_AGENT_BRIDGE_ONLY=1` hace que `startWatcher()` no haga nada y no se configuren las carpetas a Drive
   (`driveSync.configure`). Siguen el puente, los comandos y el auto-update.
 
 ## 1.1.5 (beta) — 2026-10-29

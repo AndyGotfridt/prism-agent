@@ -1,14 +1,13 @@
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { ensureDir } from './fs-util.js';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { profiled } from './profile.js';
+import { CONFIG_DIR } from './paths.js';
 
 /**
  * Lo único que queda en la Mac (fuera del Keychain): la URL base y el id del dispositivo.
  * El resto de la configuración es del server (GET /api/agent/v1/config).
  */
-export const CONFIG_PATH = join(homedir(), '.config', profiled('prisma-agent'), 'config.json');
+export const CONFIG_PATH = join(CONFIG_DIR, 'config.json');
 
 export function readLocalConfig() {
     try {

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, statSync } from 'node:fs';
-import { platform } from 'node:os';
+import { readdirSync, rmSync, statSync } from 'node:fs';
+import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { Api, ApiError } from './api.js';
 import { getToken } from './keychain.js';
@@ -8,7 +8,7 @@ import { install as installMac, isInstalledMac, restartMac, startMac, uninstall 
 import { CONFIG_PATH, readLocalConfig, writeLocalConfig } from './local-config.js';
 import { login, logout, setAsideDriveCache } from './login.js';
 import { mkcertCaPath } from './mkcert.js';
-import { APP_TITLE, COMMAND, PROFILE } from './profile.js';
+import { APP_TITLE, COMMAND, PROFILE, profiled } from './profile.js';
 import { expandHome, run } from './run.js';
 import { selfCommand } from './runtime.js';
 import { windowsRootsPem } from './system-ca.js';
@@ -21,7 +21,8 @@ import { canSelfUpdate, changeVerb, installUpdate, wantsChange } from './updater
 import { DEMO_ENABLED, DEMO_SCENARIOS, runDemo } from './demo.js';
 import { formatMb, remaining } from './format.js';
 import { startTray, stopTray, updateTray, useRunningHelper } from './progress-ui.js';
-import { otherAgentPid } from './state.js';
+import { otherAgentPid, STATE_DIR } from './state.js';
+import { CONFIG_DIR } from './paths.js';
 import { syncCommand } from './sync-cli.js';
 import { bridgeStatusCommand } from './bridge/bridge.js';
 
@@ -51,7 +52,8 @@ ${DEMO_ENABLED ? `  hexprint-agent demo [${DEMO_SCENARIOS.join('|')}]
   hexprint-agent update         Baja e instala la versión publicada en Prisma (y reinicia el servicio)
   hexprint-agent install        Lo deja corriendo al iniciar sesión (macOS: launchd · Windows: carpeta Inicio · Linux: systemd --user)
   hexprint-agent bridge status  Modo puente: impresoras que ve este agente, conexión y último reporte
-  hexprint-agent uninstall
+  hexprint-agent uninstall [--purge]
+                              --purge: además borra configuración y ejecutable (no toca tus carpetas)
   hexprint-agent --version
 
 Perfiles:
@@ -208,8 +210,13 @@ export async function main(argv) {
             return;
         case 'install':
             return IS_WINDOWS ? installWindows() : IS_LINUX ? installLinux() : installMac();
-        case 'uninstall':
-            return IS_WINDOWS ? uninstallWindows() : IS_LINUX ? uninstallLinux() : uninstallMac();
+        case 'uninstall': {
+            const done = IS_WINDOWS ? uninstallWindows() : IS_LINUX ? uninstallLinux() : uninstallMac();
+            await done;
+            // «Desinstalar» del ícono: además borra configuración, memoria y ejecutable. Las carpetas del usuario no se tocan.
+            if (opts.purge === true) purgeAgentFiles();
+            return;
+        }
         case '--version':
         case '-v':
         case 'version':
@@ -217,6 +224,23 @@ export async function main(argv) {
             return;
         default:
             console.log(HELP);
+    }
+}
+
+/**
+ * Borra lo que el agente guardó en esta computadora. El ejecutable se comparte entre perfiles: con perfil se queda.
+ * En Windows no se puede borrar un ejecutable en uso; el instalador lo reemplaza.
+ */
+function purgeAgentFiles() {
+    // Incluye el acceso con el nombre anterior de la carpeta de configuración (ver paths.js).
+    const targets = [STATE_DIR, CONFIG_DIR, join(homedir(), '.config', profiled('prisma-agent'))];
+    if (!PROFILE && !IS_WINDOWS) targets.push(join(homedir(), '.prisma-agent'));
+    for (const target of targets) {
+        try {
+            rmSync(target, { recursive: true, force: true });
+        } catch (err) {
+            console.warn(`⚠ No se pudo borrar ${target}: ${err.message}`);
+        }
     }
 }
 
