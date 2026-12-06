@@ -14,6 +14,10 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.35 (beta) — 2026-12-06
+
+- Sin emojis: el estado del ícono («Sincronizado», «Pausado»), el error de la tarjeta de Drive (ahora con icono) y las páginas del login en el navegador.
+
 ## 1.1.34 (beta) — 2026-12-06
 
 - Idioma: español e inglés. Selector ES / EN en la cabecera de la configuración y la bienvenida; se guarda en `prefs.json` (`lang`) y, si no hay elección, se usa el idioma del sistema. Textos en `src/lang/es.json` y `en.json` (`src/i18n.js`); el menú del ícono también sale en el idioma elegido y se rearma al cambiarlo (`setLanguage`/`onLanguageChange`).
