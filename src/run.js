@@ -952,7 +952,7 @@ class Agent {
                 openUrl(this.folder());
                 break;
             case 'settings':
-                openUrl(`${base}/profile?section=agente`);
+                this.openConfig('slicer');
                 break;
             case 'update':
                 this.updateFromTray();
