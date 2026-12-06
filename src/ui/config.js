@@ -3,6 +3,12 @@ var state = { parent: '', trail: [], folders: [], chosen: null, syncs: [], prog:
 function $(id){ return document.getElementById(id); }
 // Heroicons outline (los mismos de la app).
 var ICONS = {
+ home:'m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25',
+ sliders:'M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75',
+ upload:'M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5',
+ download:'M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3',
+ logout:'M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9',
+ external:'M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25',
  folder:'M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z',
  'folder-plus':'M12 10.5v6m3-3H9m4.06-7.19-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z',
  sync:'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99',
@@ -170,12 +176,15 @@ $('create').onclick = async function(){
 var logTimer = null, logLines = [];
 function setTab(t){
   var logs = t === 'logs';
-  ['slicer','folders','logs'].forEach(function(n){ $('view-'+n).hidden = n !== t; $('tab-'+n).className = n === t ? 'on' : ''; });
+  ['home','slicer','folders','logs','settings'].forEach(function(n){ $('view-'+n).hidden = n !== t; $('tab-'+n).className = n === t ? 'on' : ''; });
   if(history.replaceState) history.replaceState(null, '', t === 'folders' ? '#drive' : '#' + t);
   if(t === 'slicer') loadSlicer();
+  if(t === 'home' || t === 'settings') loadHome();
   clearInterval(logTimer);
   if(logs){ loadLog(); logTimer = setInterval(function(){ if($('lLive').checked) loadLog(); }, 3000); }
 }
+$('tab-home').onclick = function(){ setTab('home'); };
+$('tab-settings').onclick = function(){ setTab('settings'); };
 $('tab-slicer').onclick = function(){ setTab('slicer'); };
 $('tab-folders').onclick = function(){ setTab('folders'); };
 $('tab-logs').onclick = function(){ setTab('logs'); };
@@ -238,11 +247,12 @@ async function loadSlicer(){
       box.append(el('div',{className:'swrow'},[w, el('span',{textContent:p[1]})]));
     });
     $('sStable').value = sl.values.stable_ms;
+    $('sEmpty').hidden = !!$('sPath').value;
   } catch(e){ show(e.message, true); }
 }
 $('sPick').onclick = async function(){
   var b=$('sPick'); b.disabled=true;
-  try { var p = await call('POST','pick-folder',{}); if(p.path) $('sPath').value = p.path; }
+  try { var p = await call('POST','pick-folder',{}); if(p.path){ $('sPath').value = p.path; $('sEmpty').hidden = true; } }
   catch(e){ show(e.message,true); } finally { b.disabled=false; }
 };
 $('sSave').onclick = async function(){
@@ -260,6 +270,7 @@ $('sSave').onclick = async function(){
   } catch(e){ show(e.message, true); }
 };
 lab($('sPick'),'folder',T['common.choose']); lab($('sSave'),'check',T['common.save']);
+lab($('tab-home'),'home',T['tab.home']); lab($('tab-settings'),'sliders',T['tab.settings']);
 lab($('tab-slicer'),'inbox',T['common.import']); lab($('tab-folders'),'up',T['drive.sync_title']); lab($('tab-logs'),'doc',T['log.tab']);
 lab($('lCopy'),'copy',T['common.copy']); lab($('lRefresh'),'sync',T['common.refresh']);
 lab($('toggleNew'),'folder-plus',T['common.add']); lab($('pick'),'folder',T['common.choose']);
@@ -270,11 +281,94 @@ $('pPopup').onchange = function(){
 async function loadPrefs(){ try { var p = await call('GET','prefs'); if(document.activeElement!==$('pPopup')) $('pPopup').checked = p.drive_progress_popup !== false; } catch(e){} }
 loadPrefs(); setInterval(loadPrefs, 4000);
 load(); setInterval(load, 5000); loadProgress(); setInterval(loadProgress, 1000);
-setTab(location.hash === '#logs' ? 'logs' : location.hash === '#drive' ? 'folders' : 'slicer');
+setTab({'#logs':'logs','#drive':'folders','#slicer':'slicer','#settings':'settings'}[location.hash] || 'home');
+setInterval(function(){ if(!$('view-home').hidden || !$('view-settings').hidden) loadHome(); }, 3000);
 // Sin las carpetas a Drive en el taller, su pestaña no existe.
 call('GET','modules').then(function(m){
   if(m.drive) return;
-  $('tab-folders').hidden = true; $('tab-folders').style.display = 'none'; $('lArea').style.display = 'none';
+  $('tab-folders').hidden = true; $('tab-folders').style.display = 'none'; state.noDrive = true; buildChips();
   document.title = T['config.title'];
   if(!$('view-folders').hidden) setTab('slicer');
 }).catch(function(){});
+
+// --- Inicio y Ajustes ---
+$('sEmptyIc').replaceChildren(ic('folder'));
+lab($('sEmptyPick'),'folder',T['import.empty_btn']);
+$('sEmptyPick').onclick = function(){ $('sPick').click(); };
+var home = null;
+function act2(id, extra){ return call('POST','action',Object.assign({id:id}, extra||{})).then(function(){ return loadHome(); }, function(e){ show(e.message, true); }); }
+function btn(icon, text, fn, cls){ var b = el('button',{className:cls||''}); lab(b, icon, text); b.onclick = fn; return b; }
+function statBox(n, label, sub){ return el('div',{className:'stat3'},[el('small',{textContent:label}), el('b',{textContent:String(n)}), el('small',{textContent:sub})]); }
+async function loadHome(){
+  try { home = await call('GET','home'); } catch(e){ return; }
+  renderHome(home); renderSettings(home);
+}
+function renderHome(h){
+  var a = $('hAlert'), kind = 'ok', icon = 'check', text = h.status;
+  var actions = [];
+  if(!h.signedIn){ kind = 'warn'; icon = 'warn'; actions.push(btn('logout',T['home.login'],function(){ act2('login'); },'primary')); }
+  else if(h.paused){ kind = 'warn'; icon = 'pause'; }
+  else if(!h.folder && !h.bridgeOnly){ kind = 'warn'; icon = 'folder'; actions.push(btn('folder',T['import.empty_btn'],function(){ setTab('slicer'); })); }
+  else if(h.update){ kind = 'info'; icon = 'download'; text = T['home.update_ready'].replace('{v}', h.update); actions.push(btn('download',T['home.update_now'],function(){ act2('update'); })); }
+  a.className = 'alert ' + kind;
+  var body = el('div',{className:'grow'},[el('b',{textContent:text}), el('div',{textContent: h.signedIn ? T['home.workshop'].replace('{host}', h.host) : h.host})]);
+  if(actions.length){ var r = el('div',{className:'row'}); actions.forEach(function(x){ r.append(x); }); body.append(r); }
+  a.replaceChildren(ic(icon), body);
+
+  var st = $('hStats'); st.replaceChildren();
+  st.append(statBox(h.pending === null ? '–' : h.pending, T['home.stat_pending'], T['home.stat_pending_sub']),
+            statBox(h.unread, T['home.stat_unread'], T['home.stat_unread_sub']));
+  if(h.driveCount !== null) st.append(statBox(h.driveCount, T['home.stat_drive'], h.driveConflicts ? T['home.stat_drive_review'].replace('{n}', h.driveConflicts) : T['home.stat_drive_sub']));
+
+  var ac = $('hActions'); ac.replaceChildren();
+  if(h.signedIn){
+    ac.append(btn('upload',T['home.upload'],function(){ act2('upload_file'); },'primary'));
+    if(h.folder) ac.append(btn('folder',T['home.open_folder'],function(){ act2('open_folder'); }));
+    ac.append(btn(h.paused ? 'play' : 'pause', h.paused ? T['home.resume'] : T['home.pause'], function(){ act2('toggle_pause'); }));
+    if(h.driveCount) ac.append(btn('sync',T['home.sync_now'],function(){ act2('sync_all'); }));
+    ac.append(btn('inbox',T['home.open_inbox'],function(){ act2('open_inbox'); }));
+  }
+  var rc = $('hRecent'); rc.replaceChildren();
+  if(!h.recent.length){ rc.append(el('div',{className:'hint',style:'margin-top:8px',textContent:T['home.recent_none']})); return; }
+  h.recent.forEach(function(r, i){
+    var cls = r.status === 'ready' || r.status === 'duplicate' ? '' : (r.status === 'failed' || r.status === 'error') ? ' r' : ' y';
+    var row = el('div',{className:'rec' + (r.canOpen ? ' link' : '')},[el('span',{className:'dot'+cls}), el('span',{className:'n',textContent:r.name}), el('small',{textContent:r.label})]);
+    if(r.canOpen) row.onclick = function(){ act2('open_recent',{index:i}); };
+    rc.append(row);
+  });
+}
+function renderSettings(h){
+  var auto = $('stAuto'); if(document.activeElement !== auto){ auto.checked = h.autostart === true; auto.disabled = h.autostart === null; }
+  $('stVersion').textContent = T['settings.version'].replace('{v}', h.version) + ' · ' + (h.update ? T['home.update_ready'].replace('{v}', h.update) : T['settings.uptodate']);
+  lab($('stCheck'), h.update ? 'download' : 'sync', h.checkingUpdates ? T['settings.checking'] : (h.update ? T['home.update_now'] : T['settings.check']));
+  $('stCheck').disabled = h.checkingUpdates; $('stCheck').onclick = function(){ act2(h.update ? 'update' : 'check_updates'); };
+  var ch = $('stChannels');
+  if(ch.dataset.sig !== h.channel + h.channels.map(function(c){ return c.id; }).join()){
+    ch.dataset.sig = h.channel + h.channels.map(function(c){ return c.id; }).join(); ch.replaceChildren();
+    h.channels.forEach(function(c){
+      var l = el('label',{className:'opt'}); var i = el('input',{type:'radio',name:'stCh',value:c.id,checked:h.channel===c.id});
+      i.onchange = function(){ act2('channel',{value:c.id}); };
+      l.append(i, document.createTextNode(c.label)); ch.append(l);
+    });
+  }
+  $('stUser').textContent = h.signedIn && h.user ? h.user.email + ' · ' + h.host : (h.signedIn ? h.host : T['settings.no_session']);
+  $('stLogout').hidden = !h.signedIn;
+}
+$('stAuto').onchange = function(){ act2('autostart',{value:$('stAuto').checked}); };
+$('stPopup').onchange = function(){ call('PUT','prefs',{drive_progress_popup:$('stPopup').checked}).catch(function(e){ show(e.message,true); }); };
+async function loadPopup(){ try { var p = await call('GET','prefs'); if(document.activeElement!==$('stPopup')) $('stPopup').checked = p.drive_progress_popup !== false; $('pPopup').checked = $('stPopup').checked; } catch(e){} }
+loadPopup(); setInterval(loadPopup, 4000);
+lab($('stWeb'),'external',T['settings.open_web']); $('stWeb').onclick = function(){ act2('open_web'); };
+lab($('stLogout'),'logout',T['settings.logout']); $('stLogout').onclick = function(){ act2('logout'); };
+// --- Registro: filtros rápidos ---
+var CHIPS = [['all','log.all',['','']],['import','common.import',['import','']],['drive','drive.sync_title',['drive','']],['warn','log.warn',['','warn']],['error','log.error',['','error']]];
+function buildChips(){
+  var box = $('lChips'); box.replaceChildren();
+  CHIPS.forEach(function(c){
+    if(c[0] === 'drive' && state.noDrive) return;
+    var b = el('button',{textContent:T[c[1]]}); b.dataset.k = c[0]; if(c[0]==='all') b.className = 'on';
+    b.onclick = function(){ $('lArea').value = c[2][0]; $('lLevel').value = c[2][1]; box.querySelectorAll('button').forEach(function(x){ x.className = x === b ? 'on' : ''; }); renderLog(); };
+    box.append(b);
+  });
+}
+buildChips();

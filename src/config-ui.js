@@ -17,7 +17,9 @@ import { warn } from './log.js';
  */
 export class ConfigUi {
     /** @param {() => import('./api.js').Api | null} getApi */
-    constructor(getApi, { onChange, logPath, progress, prefs, drive } = {}) {
+    constructor(getApi, { onChange, logPath, progress, prefs, drive, home, action } = {}) {
+        this.home = home ?? (() => ({}));
+        this.action = action ?? (() => {});
         this.drive = drive ?? (() => true);
         this.getApi = getApi;
         this.logPath = logPath ?? (() => null);
@@ -87,6 +89,22 @@ export class ConfigUi {
         if (path === 'api/modules' && req.method === 'GET') {
             res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
             res.end(JSON.stringify({ drive: this.drive() }));
+            return;
+        }
+
+        // Inicio y Ajustes: estado del agente y las mismas acciones del menú del ícono.
+        if (path === 'api/home' && req.method === 'GET') {
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify(this.home()));
+            return;
+        }
+
+        if (path === 'api/action' && req.method === 'POST') {
+            const chunks = [];
+            for await (const c of req) chunks.push(c);
+            const ok = this.action(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+            res.writeHead(ok ? 200 : 400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ ok: Boolean(ok) }));
             return;
         }
 

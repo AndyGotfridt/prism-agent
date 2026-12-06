@@ -18,9 +18,24 @@
      </span>
     </header>
     <p class="sub">{{config.sub}}</p>
-    <div class="tabs"><a id="tab-slicer" class="on"></a><a id="tab-folders"></a><a id="tab-logs"></a></div>
+    <div class="tabs"><a id="tab-home" class="on"></a><a id="tab-slicer"></a><a id="tab-folders"></a><a id="tab-logs"></a><a id="tab-settings"></a></div>
     <div id="msg"></div>
-    <section id="view-slicer">
+    <section id="view-home">
+        <div class="alert" id="hAlert"></div>
+        <div class="stats3" id="hStats"></div>
+        <div class="card"><strong>{{home.quick}}</strong>
+            <div class="hint" style="margin:2px 0 10px">{{home.quick_hint}}</div>
+            <div class="row" id="hActions"></div></div>
+        <div class="card"><strong>{{home.recent}}</strong>
+            <div id="hRecent"></div></div>
+    </section>
+    <section id="view-slicer" hidden>
+        <div class="empty" id="sEmpty" hidden>
+            <div class="big" id="sEmptyIc"></div>
+            <b>{{import.empty_title}}</b>
+            <p>{{import.empty_text}}</p>
+            <button class="primary" id="sEmptyPick"></button>
+        </div>
         <div class="card">
             <strong>{{common.import}}</strong>
             <div class="hint" style="margin-top:2px">{{import.hint}}</div>
@@ -90,13 +105,14 @@
         </div>
     </section>
     <section id="view-logs" hidden>
+        <div class="chips" id="lChips"></div>
         <div class="tools">
-            <select id="lArea">
+            <select id="lArea" hidden>
                 <option value="">{{log.all}}</option>
                 <option value="drive">{{drive.sync_title}}</option>
                 <option value="import">{{common.import}}</option>
             </select>
-            <select id="lLevel">
+            <select id="lLevel" hidden>
                 <option value="">{{log.all_levels}}</option>
                 <option value="warn">{{log.warn}}</option>
                 <option value="error">{{log.error}}</option>
@@ -109,6 +125,23 @@
         </div>
         <div class="path" id="lInfo" style="margin:0 0 8px"></div>
         <div class="logbox" id="logbox">{{common.loading}}</div>
+    </section>
+    <section id="view-settings" hidden>
+        <div class="card"><strong>{{settings.computer}}</strong>
+            <div class="swrow"><span class="sw"><input type="checkbox" id="stAuto"><i></i></span>
+                <span>{{settings.autostart}} <span class="tip" title="{{settings.autostart_tip}}">i</span></span></div>
+            <div class="swrow"><span class="sw"><input type="checkbox" id="stPopup"><i></i></span>
+                <span>{{settings.popup}} <span class="tip" title="{{settings.popup_tip}}">i</span></span></div>
+        </div>
+        <div class="card"><strong>{{settings.updates}}</strong>
+            <div class="row" style="margin-top:10px"><span class="grow" id="stVersion"></span><button id="stCheck"></button></div>
+            <label class="l">{{settings.channel}} <span class="tip" title="{{settings.channel_tip}}">i</span></label>
+            <div class="row" id="stChannels"></div>
+        </div>
+        <div class="card"><strong>{{settings.account}}</strong>
+            <div class="row" style="margin-top:10px"><span class="grow" id="stUser"></span>
+                <button id="stWeb"></button><button class="danger" id="stLogout"></button></div>
+        </div>
     </section>
 </main>
 <script src="config.js"></script>

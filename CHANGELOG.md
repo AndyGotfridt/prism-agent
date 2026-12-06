@@ -17,6 +17,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 ## 1.1.34 (beta) — 2026-12-06
 
 - Idioma: español e inglés. Selector ES / EN en la cabecera de la configuración y la bienvenida; se guarda en `prefs.json` (`lang`) y, si no hay elección, se usa el idioma del sistema. Textos en `src/lang/es.json` y `en.json` (`src/i18n.js`); el menú del ícono también sale en el idioma elegido y se rearma al cambiarlo (`setLanguage`/`onLanguageChange`).
+- Ventana local nueva: Inicio (estado, contadores, acciones rápidas y últimos subidos) y Ajustes (iniciar con la computadora, ventanita de progreso, versión y canal, cuenta y cerrar sesión). Importación con estado vacío y Registro con filtros rápidos. «Configuración» del ícono abre esta ventana. Endpoints `api/home` y `api/action` (lista cerrada de acciones, `configAction` en `run.js`).
 - `api/lang` sólo acepta idiomas del diccionario (antes escribía cualquier clave en las preferencias).
 - Quedan en español los avisos del sistema, la ventanita de progreso y la salida de la terminal.
 - Las pantallas locales pasan a `src/ui/` (HTML, CSS y JS aparte); `build.sh` las embebe en el ejecutable.

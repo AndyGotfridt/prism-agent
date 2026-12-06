@@ -30,7 +30,7 @@ import { ConfigUi } from './config-ui.js';
 import { WelcomeUi } from './welcome-ui.js';
 import { LOG_PATH as MAC_LOG, isInstalledMac, runningUnderLaunchd, setAutostartMac, stopServiceUntilLogin, writeLauncherApp } from './launchd.js';
 import { WINDOWS_LOG, isInstalledWindows, refreshLauncherWindows, restartWindows, setAutostartWindows, writeStartMenuShortcut } from './windows-service.js';
-import { AUTOSTART_SUPPORTED, setAutostart } from './autostart.js';
+import { AUTOSTART_SUPPORTED, autostartEnabled, setAutostart } from './autostart.js';
 import { PRODUCT_NAME, VERSION, compareVersions } from './version.js';
 import { onLanguageChange, t } from './i18n.js';
 
@@ -226,6 +226,8 @@ class Agent {
             drive: () => this.driveModule,
             progress: () => this.driveSync.progress(),
             prefs: { get: readPrefs, set: writePrefs, onChange: () => this.showDriveProgress() },
+            home: () => this.homeState(),
+            action: (body) => this.configAction(body),
             logPath: () => {
                 const path = ownLogFile() ?? (process.platform === 'win32' ? WINDOWS_LOG : process.platform === 'linux' ? LINUX_LOG : MAC_LOG);
 
@@ -920,6 +922,63 @@ class Agent {
         await this.loadDriveSyncs(true);
     }
 
+    /** Lo que muestran Inicio y Ajustes de la ventana local (lo mismo que el menú del ícono, en pantalla). */
+    homeState() {
+        const user = this.me?.user;
+        const syncs = this.driveSyncList.filter((s) => s.this_device);
+        const latest = this.update?.version;
+
+        return {
+            version: VERSION,
+            signedIn: this.config !== null && this.blocked !== 'auth',
+            blocked: this.blocked ?? null,
+            status: this.trayStatus,
+            host: new URL(this.baseUrl).host,
+            user: user ? { name: user.name, email: user.email } : null,
+            paused: this.paused,
+            folder: this.folder(),
+            pending: this.counts?.inbox_pending ?? null,
+            unread: this.counts?.notifications ?? 0,
+            driveCount: this.driveModule ? syncs.length : null,
+            driveBusy: Boolean(this.driveSyncText),
+            driveConflicts: syncs.reduce((n, s) => n + (s.blocked_deletions > 0 ? 1 : 0), 0),
+            recent: this.recent.slice(0, 8).map((r) => ({ name: r.name, status: r.status, label: recentLabel(r.status), canOpen: Boolean(r.url) })),
+            update: wantsChange(this.update) ? latest : null,
+            checkingUpdates: this.checkingUpdates,
+            channel: updateChannel(),
+            channels: this.updateChannels.filter((c) => c in CHANNELS).map((c) => ({ id: c, label: CHANNELS[c] })),
+            autostart: autostartEnabled(),
+            bridgeOnly: BRIDGE_ONLY,
+        };
+    }
+
+    /** Acciones que la ventana local puede pedir: sólo las de esta lista (el resto se ignora). */
+    configAction({ id, index, value } = {}) {
+        const simple = ['toggle_pause', 'upload_file', 'open_folder', 'open_inbox', 'open_notifications', 'check_updates', 'update', 'logout', 'open_log', 'login'];
+        if (simple.includes(id)) {
+            this.onTrayAction(id);
+        } else if (id === 'sync_all') {
+            this.driveSync.requestScanAll();
+        } else if (id === 'open_web') {
+            openUrl(this.baseUrl);
+        } else if (id === 'channel') {
+            this.changeChannel(String(value));
+        } else if (id === 'open_recent') {
+            this.onTrayAction(`recent:${Number(index)}`);
+        } else if (id === 'autostart') {
+            try {
+                setAutostart(Boolean(value), this.baseUrl);
+            } catch (err) {
+                warn(`Could not change autostart: ${err.message}`);
+                return false;
+            }
+        } else {
+            return false;
+        }
+
+        return true;
+    }
+
     onTrayAction(action) {
         const base = this.baseUrl.replace(/\/+$/, '');
         const dsync = /^dsync:(\d+):([a-z]+)$/.exec(action);
@@ -952,7 +1011,7 @@ class Agent {
                 openUrl(this.folder());
                 break;
             case 'settings':
-                this.openConfig('slicer');
+                this.openConfig('home');
                 break;
             case 'update':
                 this.updateFromTray();
