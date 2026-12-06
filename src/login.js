@@ -241,19 +241,19 @@ function startCallbackServer(expectedState) {
             }
 
             if (url.searchParams.get('error')) {
-                res.end(page('⚠️ Cancelado', 'No se conectó el agente. Podés cerrar esta pestaña.'));
+                res.end(page('Cancelado', 'No se conectó el agente. Podés cerrar esta pestaña.'));
                 settle.reject(new Error('Autorización cancelada en el navegador.'));
                 return;
             }
 
             const code = url.searchParams.get('code');
             if (!code) {
-                res.end(page('❌ No se pudo conectar', 'Faltó el código de autorización.'));
+                res.end(page('No se pudo conectar', 'Faltó el código de autorización.'));
                 settle.reject(new Error('Faltó el código de autorización.'));
                 return;
             }
 
-            res.end(page('✅ Listo', 'HexPrint Agent quedó conectado. Ya podés cerrar esta pestaña.'));
+            res.end(page('Listo', 'HexPrint Agent quedó conectado. Ya podés cerrar esta pestaña.'));
             settle.resolve(code);
         });
 

@@ -810,10 +810,10 @@ class Agent {
                 this.trayStatus = t('tray.status_must_update');
                 this.trayIcon = 'error';
             } else if (this.paused) {
-                this.trayStatus = `⏸ ${t('tray.status_paused')}${this.queue.length ? ` · ${t('tray.status_queued', { n: this.queue.length })}` : ''}`;
+                this.trayStatus = `${t('tray.status_paused')}${this.queue.length ? ` · ${t('tray.status_queued', { n: this.queue.length })}` : ''}`;
                 this.trayIcon = 'paused';
             } else if (this.config) {
-                this.trayStatus = this.driveSyncText ?? (this.folder() || BRIDGE_ONLY ? `✅ ${t('tray.status_synced')}` : t('tray.status_no_folder'));
+                this.trayStatus = this.driveSyncText ?? (this.folder() || BRIDGE_ONLY ? t('tray.status_synced') : t('tray.status_no_folder'));
                 this.trayIcon = this.driveSyncText ? 'busy' : 'idle';
             } else {
                 this.trayStatus = t('tray.status_connecting');
@@ -837,7 +837,7 @@ class Agent {
                 label: `${s.name} — ${state}`,
                 children: [
                     { label: `${t('tray.drive_files', { n: s.files_count })} · ${s.local_path}`, disabled: true },
-                    ...(s.last_error ? [{ label: `⚠ ${s.last_error.slice(0, 80)}`, disabled: true }] : []),
+                    ...(s.last_error ? [{ label: s.last_error.slice(0, 80), disabled: true }] : []),
                     SEP,
                     ...(s.blocked_deletions > 0
                         ? [

@@ -82,7 +82,7 @@ const STEPS = {
     },
 
     async pause(inboxUrl, tray) {
-        tray.set('⏸ Pausado · 1 en espera (prueba)', 'paused');
+        tray.set('Pausado · 1 en espera (prueba)', 'paused');
         showMessage('Sincronización en pausa (prueba)', 'Mirá el ícono: dos barritas.');
         await sleep(6_500);
         tray.restore();
