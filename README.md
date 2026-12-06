@@ -65,8 +65,7 @@ prisma-agent run
 ## Uso
 
 En el slicer: **Archivo → Exportar → Exportar archivo de placa sliceado** (o «Exportar todo
-lo sliceado») a la carpeta que vigila el agente. Por defecto
-`~/Documents/Impresiones/auto-sync`.
+lo sliceado») a la carpeta de importación. No viene ninguna puesta: hasta que la elijas no se importa nada.
 
 La carpeta y el resto de la configuración se cambian en la web, en **Mi perfil → Prisma
 Agent → Configuración**. El botón **Elegir…** abre la ventana de carpetas nativa **en tu

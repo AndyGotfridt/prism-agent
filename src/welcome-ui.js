@@ -1,3 +1,5 @@
+import { setLanguage } from './i18n.js';
+import { page } from './ui-page.js';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { checkServer, deviceMeta, login, saveSession } from './login.js';
@@ -54,7 +56,7 @@ export class WelcomeUi {
 
         if (route === 'GET ') {
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
-            return res.end(PAGE);
+            return res.end(page('welcome'));
         }
         if (route === 'GET api/state') return this.send(res, 200, { ...this.info(), busy: this.busy, error: this.error, flow: this.flow });
 
@@ -63,6 +65,10 @@ export class WelcomeUi {
             for await (const c of req) chunks.push(c);
             const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
 
+            if (route === 'POST api/lang') {
+                setLanguage(body.lang);
+                return this.send(res, 200, { ok: true });
+            }
             if (route === 'POST api/open-config') {
                 this.onOpenConfig(body.tab === 'drive' ? 'drive' : 'slicer');
                 return this.send(res, 200, { ok: true });
@@ -152,51 +158,3 @@ export function normalizeUrl(input) {
 
     return url.origin;
 }
-
-const PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Conectar · HexPrint Agent</title>
-<style>
- body{font:15px/1.5 -apple-system,"Segoe UI",sans-serif;background:#f3f4f6;color:#111827;margin:0;padding:32px 16px}main{max-width:720px;margin:auto}
- .card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:24px;margin-bottom:12px}h1{font-size:22px;margin:0 0 4px}p{margin:4px 0}.m{color:#6b7280;font-size:13px}
- input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font:inherit}
- button{font:600 14px inherit;border:0;border-radius:8px;padding:11px 18px;background:#111827;color:#fff;cursor:pointer;margin-top:12px}button:disabled{opacity:.5}
- .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.two{grid-template-columns:1fr}}.two .card{text-align:center;margin:0}
- img{width:200px;height:200px;margin-top:10px}.code{font:700 20px ui-monospace,monospace;letter-spacing:3px}.ok{color:#15803d;font-weight:600}.bad{background:#fef2f2;color:#991b1b;border-radius:8px;padding:10px 12px;margin-bottom:12px}
- .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #f3f4f6}.row button{margin:0}
- [hidden]{display:none!important}
-</style></head><body><main>
-<div class="bad" id="error" hidden></div>
-<section id="out" hidden>
- <div class="card"><h1>Conectá HexPrint Agent</h1><p class="m">Vinculá esta computadora con tu taller para importar modelos y sincronizar carpetas.</p>
-  <p><label><b>Dirección de tu taller</b><input id="url" placeholder="mitaller.hexprint.app"></label></p></div>
- <div class="two">
-  <div class="card"><b>En esta computadora</b><p class="m">Se abre tu taller para que autorices.</p><button id="login">Iniciar sesión</button></div>
-  <div class="card"><b>Con el celular</b><p class="m">Escaneá el código y aprobá desde el teléfono.</p>
-   <button id="qr">Mostrar código QR</button>
-   <div id="flow" hidden><img id="img" alt="Código QR"><p class="code" id="code"></p><p class="m" id="link"></p></div></div>
- </div>
-</section>
-<section id="in" hidden>
- <div class="card"><h1 id="hello">Listo</h1><p class="ok" id="where"></p>
-  <div class="row"><div><b>Importación de modelos</b><div class="m" id="folder"></div></div><button data-tab="slicer">Cambiar carpeta</button></div>
-  <div class="row" id="drive" hidden><div><b>Sincronización con Drive</b><div class="m">Tus carpetas y Google Drive, al día.</div></div><button data-tab="drive">Configurar</button></div>
- </div>
-</section>
-</main><script>
-var $=function(id){return document.getElementById(id)};
-function post(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.message);return d})})}
-function fail(e){$('error').textContent=e.message;$('error').hidden=false}
-function go(path){$('error').hidden=true;post(path,{url:$('url').value}).then(load).catch(fail)}
-$('login').onclick=function(){go('api/login')};$('qr').onclick=function(){go('api/qr')};
-document.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){post('api/open-config',{tab:b.dataset.tab}).catch(fail)}});
-var filled=false;
-function load(){return fetch('api/state').then(function(r){return r.json()}).then(function(s){
- $('in').hidden=!s.connected;$('out').hidden=s.connected;
- if(!filled){$('url').value=s.url||'';filled=true}
- $('error').hidden=!s.error;if(s.error)$('error').textContent=s.error;
- $('flow').hidden=!s.flow;$('qr').hidden=!!s.flow;
- if(s.flow){$('img').hidden=!s.flow.qr;if(s.flow.qr)$('img').src=s.flow.qr;$('code').textContent=s.flow.code;$('link').textContent=(s.flow.qr?'O entrá a ':'Desde el celular entrá a ')+s.flow.link}
- if(s.connected){$('hello').textContent=s.user?'Listo, '+s.user:'Listo';$('where').textContent='Esta computadora quedó conectada con '+s.url+'.';$('folder').textContent=s.folder||'';$('drive').hidden=!s.drive}
-}).catch(function(){})}
-load();setInterval(load,2000);
-</script></body></html>`;

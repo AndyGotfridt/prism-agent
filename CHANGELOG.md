@@ -14,6 +14,16 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.34 (beta) — 2026-12-06
+
+- Idioma: español e inglés. Selector ES / EN en la cabecera de la configuración y la bienvenida; se guarda en `prefs.json` (`lang`) y, si no hay elección, se usa el idioma del sistema. Textos en `src/lang/es.json` y `en.json` (`src/i18n.js`); el menú del ícono también sale en el idioma elegido y se rearma al cambiarlo (`setLanguage`/`onLanguageChange`).
+- `api/lang` sólo acepta idiomas del diccionario (antes escribía cualquier clave en las preferencias).
+- Quedan en español los avisos del sistema, la ventanita de progreso y la salida de la terminal.
+- Las pantallas locales pasan a `src/ui/` (HTML, CSS y JS aparte); `build.sh` las embebe en el ejecutable.
+- Marca HexPrint en las pantallas locales (`src/brand.js`) y en el ícono de la barra de menú de macOS; textos revisados.
+- Ya no se sugiere una carpeta de importación: sin elegirla no se vigila ni se crea nada. El servidor sigue mandando la
+  anterior a los agentes hasta 1.1.33 que nunca eligieron, así que la próxima versión tiene que ser mayor.
+
 ## 1.1.33 (beta) — 2026-12-05
 
 - La configuración pasa a `~/.config/hexprint-agent`; la anterior se mueve sola y queda un acceso con el nombre viejo.

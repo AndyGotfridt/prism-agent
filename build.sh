@@ -66,6 +66,8 @@ if [ -f "$HERE/helpers/macos/PrismaNotify.tar.gz" ]; then
 fi
 cd "$WORK"
 "$BUN" install --production
+# Pantallas locales (src/ui): al ejecutable van embebidas como texto (ver src/ui-page.js).
+"$BUN" -e 'const fs = require("node:fs"); const files = Object.fromEntries(fs.readdirSync("src/ui").map((f) => [f, fs.readFileSync("src/ui/" + f, "utf8")])); fs.writeFileSync("src/ui-embedded.js", "export default " + JSON.stringify(files) + ";\n");'
 VERSION="$("$BUN" -e 'console.log(require("./package.json").version)')"
 # Cada versión en su carpeta y sin pisar: se puede volver a una anterior desde Administración →
 # HexPrint Agent → Versiones. Una versión publicada no se rearma: subí la de package.json.

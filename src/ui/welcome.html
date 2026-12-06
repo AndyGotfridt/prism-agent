@@ -1,0 +1,41 @@
+<!doctype html><html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{welcome.title}}</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="brand.css">
+<link rel="stylesheet" href="welcome.css"></head>
+<body>
+<main>
+<header class="top"><img alt="" src="logo.svg"><b>HexPrint <span>Agent</span></b><i></i><span class="langs"><button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button></span><span class="state" id="state" hidden>{{common.connected}}</span></header>
+<div class="bad" id="error" hidden></div>
+<section id="out" hidden>
+ <div class="card">
+<h1>{{welcome.heading}}</h1>
+<p class="m">{{welcome.intro}}</p>
+  <p><label><b>{{welcome.address}}</b><input id="url" placeholder="mitaller.hexprint.app"></label></p></div>
+ <div class="two">
+  <div class="card"><b>{{welcome.here}}</b>
+<p class="m">{{welcome.here_hint}}</p><button id="login"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>{{welcome.login}}</button></div>
+  <div class="card"><b>{{welcome.phone}}</b>
+<p class="m">{{welcome.phone_hint}}</p>
+   <button id="qr" class="alt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3M20 14v6h-6"/></svg>{{welcome.show_qr}}</button>
+   <div id="flow" hidden><img id="img" alt="{{welcome.qr_alt}}">
+<p class="code" id="code"></p>
+<p class="m" id="link"></p></div></div>
+ </div>
+</section>
+<section id="in" hidden>
+ <div class="card">
+<h1 id="hello">{{welcome.done}}</h1>
+<p class="ok" id="where"></p>
+  <div class="row">
+<div><b>{{common.import}}</b>
+<div class="m" id="folder"></div></div><button class="alt" data-tab="slicer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="folderBtn">{{welcome.change_folder}}</span></button></div>
+  <div class="row" id="drive" hidden>
+<div><b>{{welcome.drive}}</b>
+<div class="m">{{welcome.drive_hint}}</div></div><button class="alt" data-tab="drive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg>{{welcome.configure}}</button></div>
+ </div>
+</section>
+</main><script src="welcome.js"></script></body></html>

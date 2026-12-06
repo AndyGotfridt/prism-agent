@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{{config.title}}</title>
+    <link rel="icon" href="favicon.svg">
+    <link rel="stylesheet" href="config.css">
+    <link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<main>
+    <header class="top">
+     <img alt="" src="logo.svg"><b>HexPrint <span>Agent</span></b>
+     <span class="langs">
+      <button type="button" data-lang="es">ES</button>
+      <button type="button" data-lang="en">EN</button>
+     </span>
+    </header>
+    <p class="sub">{{config.sub}}</p>
+    <div class="tabs"><a id="tab-slicer" class="on"></a><a id="tab-folders"></a><a id="tab-logs"></a></div>
+    <div id="msg"></div>
+    <section id="view-slicer">
+        <div class="card">
+            <strong>{{common.import}}</strong>
+            <div class="hint" style="margin-top:2px">{{import.hint}}</div>
+            <label class="l">{{import.folder}}</label>
+            <div class="row"><input class="grow" type="text" id="sPath" placeholder="{{import.folder_empty}}">
+                <button id="sPick"></button>
+            </div>
+            <label class="l">{{import.scope}}</label>
+            <div class="row" id="sScope">
+                <label class="opt"><input type="radio" name="sScope" value="device" checked>
+                    {{import.scope_device}}</label>
+                <label class="opt"><input type="radio" name="sScope" value="all"> {{import.scope_all}}</label>
+            </div>
+            <label class="l">{{import.after}}</label>
+            <div class="row" id="sAfter"></div>
+            <div id="sSwitches"></div>
+            <details style="margin-top:14px">
+                <summary class="hint" style="cursor:pointer">{{common.advanced}}</summary>
+                <label class="l">{{import.wait}} <span class="hint">{{import.wait_hint}}</span></label>
+                <input type="text" id="sStable" style="max-width:160px">
+            </details>
+            <div class="row" style="margin-top:16px">
+                <button class="primary" id="sSave"></button>
+                <span class="hint">{{import.apply_hint}}</span></div>
+        </div>
+    </section>
+    <section id="view-folders" hidden>
+        <div class="card">
+            <div class="swrow" style="margin:0">
+              <span class="sw">
+               <input type="checkbox" id="pPopup"><i></i>
+              </span>
+             <span>{{drive.popup}} <span class="hint">{{drive.popup_hint}}</span></span>
+            </div>
+        </div>
+        <div id="list"></div>
+        <div class="card" id="new">
+            <div class="row"><strong class="grow">{{drive.new}}</strong>
+                <button id="toggleNew"></button>
+            </div>
+            <div id="form" hidden>
+                <label class="l">{{drive.what}}</label>
+                <select id="fDir">
+                    <option value="upload">{{drive.dir_up}}</option>
+                    <option value="download">{{drive.dir_down}}</option>
+                    <option value="both">{{drive.dir_both}}</option>
+                </select>
+                <label class="l">{{drive.name}}</label><input type="text" id="fName" placeholder="{{drive.name_ph}}">
+                <label class="l">{{drive.local}}</label>
+                <div class="row"><input class="grow" type="text" id="fPath" placeholder="{{drive.local_ph}}">
+                    <button id="pick"></button>
+                </div>
+                <label class="l"><span id="fDriveLbl">{{drive.target}}</span> <span
+                        class="hint">{{drive.target_hint}}</span></label>
+                <div class="crumbs" id="crumbs"></div>
+                <div class="folders" id="folders"></div>
+                <div class="row" style="margin-top:8px">
+                    <button id="mk"></button>
+                    <span class="grow"></span><span id="chosen" class="path"></span></div>
+                <div class="swrow"><span class="sw"><input type="checkbox" id="fMirror"><i></i></span><span>{{drive.mirror}} <span
+                        class="hint" id="fMirrorHint">{{drive.mirror_up}}</span></span></div>
+                <div class="row" style="margin-top:14px">
+                    <button class="primary" id="create"></button>
+                    <button id="cancel">{{common.cancel}}</button>
+                </div>
+            </div>
+        </div>
+    </section>
+    <section id="view-logs" hidden>
+        <div class="tools">
+            <select id="lArea">
+                <option value="">{{log.all}}</option>
+                <option value="drive">{{drive.sync_title}}</option>
+                <option value="import">{{common.import}}</option>
+            </select>
+            <select id="lLevel">
+                <option value="">{{log.all_levels}}</option>
+                <option value="warn">{{log.warn}}</option>
+                <option value="error">{{log.error}}</option>
+            </select>
+            <input type="text" id="lSearch" placeholder="{{log.search}}">
+            <span class="grow"></span>
+            <span class="swrow" style="margin:0"><span class="sw"><input type="checkbox" id="lLive" checked><i></i></span><span>{{log.live}}</span></span>
+            <button id="lCopy"></button>
+            <button id="lRefresh"></button>
+        </div>
+        <div class="path" id="lInfo" style="margin:0 0 8px"></div>
+        <div class="logbox" id="logbox">{{common.loading}}</div>
+    </section>
+</main>
+<script src="config.js"></script>
+</body>
+</html>

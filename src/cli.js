@@ -30,7 +30,7 @@ const IS_WINDOWS = platform() === 'win32';
 const IS_LINUX = platform() === 'linux';
 const LOG_PATH = IS_WINDOWS ? WINDOWS_LOG : IS_LINUX ? LINUX_LOG : MAC_LOG;
 
-const DEFAULT_URL = 'https://3d.prism.com.ar';
+const DEFAULT_URL = 'https://app.hexprint.app';
 
 const HELP = `HexPrint Agent ${VERSION}:
 
@@ -57,7 +57,7 @@ ${DEMO_ENABLED ? `  hexprint-agent demo [${DEMO_SCENARIOS.join('|')}]
   hexprint-agent --version
 
 Perfiles:
-  hexprint-agent --profile local login --url https://prism.com.ar
+  hexprint-agent --profile local login --url https://sample.hexprint.app
   hexprint-agent --profile local install
   También con la variable PRISMA_AGENT_PROFILE=local. Cada perfil tiene su sesión, su
   servicio y sus logs; sin perfil es el agente de siempre.
@@ -201,11 +201,11 @@ export async function main(argv) {
             }
             if (!(wanted in CHANNELS)) throw new Error(`Canal inválido «${wanted}»: stable o beta.`);
             writePrefs({ update_channel: wanted });
-            console.log(`✔ Canal ${CHANNELS[wanted]}. Se aplica en el próximo sondeo, o con «Comprobar actualizaciones» en el menú del agente (o \`${COMMAND} update\`).`);
+            console.log(`Canal ${CHANNELS[wanted]}. Se aplica en el próximo sondeo, o con «Comprobar actualizaciones» en el menú del agente (o \`${COMMAND} update\`).`);
             return;
         }
         case 'handle-url':
-            // Lo corre el protocolo prisma-agent:// de Windows (botones de los avisos): sin salida, sin sesión.
+            // Lo corre el protocolo hexprint-agent:// de Windows (botones de los avisos): sin salida, sin sesión.
             handleUrl(process.env.PA_URL);
             return;
         case 'install':
@@ -233,13 +233,13 @@ export async function main(argv) {
  */
 function purgeAgentFiles() {
     // Incluye el acceso con el nombre anterior de la carpeta de configuración (ver paths.js).
-    const targets = [STATE_DIR, CONFIG_DIR, join(homedir(), '.config', profiled('prisma-agent'))];
-    if (!PROFILE && !IS_WINDOWS) targets.push(join(homedir(), '.prisma-agent'));
+    const targets = [STATE_DIR, CONFIG_DIR, join(homedir(), '.config', profiled('hexprint-agent'))];
+    if (!PROFILE && !IS_WINDOWS) targets.push(join(homedir(), '.hexprint-agent'));
     for (const target of targets) {
         try {
             rmSync(target, { recursive: true, force: true });
         } catch (err) {
-            console.warn(`⚠ No se pudo borrar ${target}: ${err.message}`);
+            console.warn(`No se pudo borrar ${target}: ${err.message}`);
         }
     }
 }
@@ -287,11 +287,11 @@ async function update(local) {
     try {
         restarted = IS_WINDOWS ? restartWindows() : IS_LINUX ? isInstalledLinux() && restartLinux() : isInstalledMac() && restartMac();
     } catch (err) {
-        console.log(`✔ Actualizado a ${latest}, pero no se pudo reiniciar el servicio (${err.message}).`);
-        console.log(`  Abrilo con «${APP_TITLE}» o corré \`${COMMAND} start\`.`);
+        console.log(`Actualizado a ${latest}, pero no se pudo reiniciar el servicio (${err.message}).`);
+        console.log(`Abrilo con «${APP_TITLE}» o corré \`${COMMAND} start\`.`);
         return;
     }
-    console.log(`✔ Actualizado a ${latest}${restarted ? '; el servicio ya se reinició' : ''}.`);
+    console.log(`Actualizado a ${latest}${restarted ? '; el servicio ya se reinició' : ''}.`);
 }
 
 async function status(local) {
@@ -304,10 +304,10 @@ async function status(local) {
         return;
     }
 
-    console.log(`Servidor:     ${local.url}`);
+    console.log(`Servidor: ${local.url}`);
     const token = await getToken(local.url);
     if (!token) {
-        console.log(`Token:        no hay (corré \`${COMMAND} login\`)`);
+        console.log(`Token: no hay (corré \`${COMMAND} login\`)`);
         return;
     }
 
@@ -315,7 +315,7 @@ async function status(local) {
     try {
         const { data: me } = await api.get('/me');
         const { data: cfg } = await api.get('/config');
-        const folder = expandHome(cfg.config.watch_folder);
+        const folder = cfg.config.watch_folder ? expandHome(cfg.config.watch_folder) : null;
 
         console.log(`Usuario:      ${me.user.name} <${me.user.email}>`);
         console.log(`Dispositivo:  ${me.device.name} (#${me.device.id})`);

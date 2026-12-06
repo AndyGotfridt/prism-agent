@@ -32,9 +32,10 @@ import { LOG_PATH as MAC_LOG, isInstalledMac, runningUnderLaunchd, setAutostartM
 import { WINDOWS_LOG, isInstalledWindows, refreshLauncherWindows, restartWindows, setAutostartWindows, writeStartMenuShortcut } from './windows-service.js';
 import { AUTOSTART_SUPPORTED, setAutostart } from './autostart.js';
 import { PRODUCT_NAME, VERSION, compareVersions } from './version.js';
+import { onLanguageChange, t } from './i18n.js';
 
-const UPLOADED_DIR = 'Subidos';
-const ERROR_DIR = 'Error';
+const UPLOADED_DIR = 'success';
+const ERROR_DIR = 'error';
 const AUTH_RETRY_MS = 60_000;
 const COMMANDS_EVERY_MS = 10_000;
 /** HEXPRINT_AGENT_BRIDGE_ONLY=1 (contenedor del puente): sólo puente; sin bandeja del slicer ni carpetas a Drive. */
@@ -46,7 +47,8 @@ const ALERTS_DIR = join(STATE_DIR, 'alerts');
 const ALERT_IMAGES_KEEP = 10;
 // Una respuesta a un aviso que no se pudo mandar (sin conexión) se reintenta hasta este tiempo.
 const RESPONSE_MAX_AGE_MS = 10 * 60_000;
-const RECENT_LABELS = { uploading: 'Subiendo…', verifying: 'Verificando…', ready: 'Listo', failed: 'Falló el análisis', duplicate: 'Ya estaba', error: 'No se subió' };
+const RECENT_KEYS = { uploading: 'tray.recent_uploading', verifying: 'tray.recent_verifying', ready: 'tray.recent_ready', failed: 'tray.recent_failed', duplicate: 'tray.recent_duplicate', error: 'tray.recent_error' };
+const recentLabel = (status) => (RECENT_KEYS[status] ? t(RECENT_KEYS[status]) : status);
 const SEP = { separator: true };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -195,7 +197,7 @@ class Agent {
         this.counts = { notifications: 0, inbox_pending: null }; // de GET /commands
         this.alertQueue = []; // avisos de escritorio del server, de a uno (ver enqueueAlerts)
         this.showingAlerts = false;
-        this.trayStatus = 'Conectando…';
+        this.trayStatus = t('tray.status_connecting');
         this.trayIcon = 'idle';
         this.paused = false;
         this.checkingUpdates = false;
@@ -235,6 +237,7 @@ class Agent {
             },
         });
         this.driveSyncPopup = false;
+        onLanguageChange(() => this.refreshTray());
         onKindClosed('drive', () => {
             writePrefs({ drive_progress_popup: false });
             this.driveSyncPopup = false;
@@ -719,41 +722,41 @@ class Agent {
         ];
         const latest = this.update?.version;
         const hasUpdate = wantsChange(this.update);
-        const updateLabel = `${compareVersions(VERSION, latest ?? VERSION) > 0 ? 'Volver a' : 'Actualizar a'} v${latest}`;
+        const updateLabel = `${compareVersions(VERSION, latest ?? VERSION) > 0 ? t('tray.go_back') : t('tray.update_to')} v${latest}`;
         const settings = {
-            label: 'Ajustes',
+            label: t('tray.settings'),
             icon: 'settings',
             children: [
-                ...(this.blocked === 'auth' ? [] : [{ id: 'settings', label: 'Configuraciónes', icon: 'settings' }]),
+                ...(this.blocked === 'auth' ? [] : [{ id: 'settings', label: t('tray.config'), icon: 'settings' }]),
                 hasUpdate
                     ? { id: 'update', label: updateLabel, icon: 'update', disabled: this.updating }
-                    : { id: 'check_updates', label: this.checkingUpdates ? 'Buscando actualizaciones…' : 'Comprobar actualizaciones', icon: 'check', disabled: this.checkingUpdates },
+                    : { id: 'check_updates', label: this.checkingUpdates ? t('tray.checking_updates') : t('tray.check_updates'), icon: 'check', disabled: this.checkingUpdates },
                 ...(this.updateChannels.length > 1
                     ? [{
-                        label: `Canal de actualizaciones: ${CHANNELS[updateChannel()]}`,
+                        label: t('tray.channel', { name: CHANNELS[updateChannel()] }),
                         icon: 'update',
                         children: this.updateChannels.filter((c) => c in CHANNELS).map((c) => ({ id: `channel:${c}`, label: `${updateChannel() === c ? '✓ ' : ''}${CHANNELS[c]}` })),
                     }]
                     : []),
-                { id: 'open_log', label: 'Ver logs', icon: 'log' },
-                { id: 'uninstall', label: 'Desinstalar…', icon: 'quit' },
+                { id: 'open_log', label: t('tray.logs'), icon: 'log' },
+                { id: 'uninstall', label: t('tray.uninstall'), icon: 'quit' },
                 SEP,
                 ...(user ? [{ label: user.email, disabled: true }] : []),
                 { label: `${APP_TITLE} ${VERSION}`, disabled: true },
             ],
         };
-        const footer = [SEP, settings, ...(this.blocked === 'auth' ? [] : [{ id: 'logout', label: 'Cerrar sesión', icon: 'login' }]), { id: 'quit', label: 'Salir', icon: 'quit' }];
+        const footer = [SEP, settings, ...(this.blocked === 'auth' ? [] : [{ id: 'logout', label: t('tray.logout'), icon: 'login' }]), { id: 'quit', label: t('tray.quit'), icon: 'quit' }];
 
         // Sin sesión, lo único que sirve es iniciarla.
         if (this.blocked === 'auth') {
-            return [...header, SEP, { id: 'login', label: this.loggingIn ? 'Iniciando sesión…' : 'Iniciar sesión', icon: 'login', disabled: this.loggingIn }, ...footer];
+            return [...header, SEP, { id: 'login', label: this.loggingIn ? t('tray.logging_in') : t('tray.login'), icon: 'login', disabled: this.loggingIn }, ...footer];
         }
 
         const pending = this.counts?.inbox_pending;
         const unread = this.counts?.notifications ?? 0;
         const recent = this.recent.length > 0
-            ? this.recent.map((r, i) => ({ id: r.url ? `recent:${i}` : undefined, label: `${r.name} — ${RECENT_LABELS[r.status] ?? r.status}`, disabled: !r.url }))
-            : [{ label: 'Todavía no se subió nada desde acá', disabled: true }];
+            ? this.recent.map((r, i) => ({ id: r.url ? `recent:${i}` : undefined, label: `${r.name} — ${recentLabel(r.status)}`, disabled: !r.url }))
+            : [{ label: t('tray.recent_none'), disabled: true }];
 
         return [
             ...header,
@@ -761,20 +764,20 @@ class Agent {
             ...(hasUpdate ? [{ id: 'update', label: updateLabel, icon: 'update', disabled: this.updating }] : []),
             SEP,
             // Pausa global: frena la importación de modelos y la sincronización con Drive.
-            { id: 'toggle_pause', label: this.paused ? 'Reanudar todo' : 'Pausar todo', icon: this.paused ? 'resume' : 'pause' },
-            { id: 'open_notifications', label: `Notificaciones${unread ? ` (${unread})` : ''}`, icon: 'notifications' },
+            { id: 'toggle_pause', label: this.paused ? t('tray.resume_all') : t('tray.pause_all'), icon: this.paused ? 'resume' : 'pause' },
+            { id: 'open_notifications', label: `${t('tray.notifications')}${unread ? ` (${unread})` : ''}`, icon: 'notifications' },
             SEP,
             // Importación de modelos: lo que sube el agente a «Por importar» desde el slicer.
             {
-                label: `Importación de modelos${pending ? ` (${pending})` : ''}`,
+                label: `${t('tray.import')}${pending ? ` (${pending})` : ''}`,
                 icon: 'inbox',
                 children: [
-                    { id: 'open_inbox', label: `Ver en HexPrint${pending ? ` (${pending})` : ''}`, icon: 'inbox' },
-                    { id: 'slicer_config', label: 'Configurar carpeta…', icon: 'settings' },
-                    { label: 'Últimos subidos', icon: 'recent', children: recent },
+                    { id: 'open_inbox', label: `${t('tray.view_in_app')}${pending ? ` (${pending})` : ''}`, icon: 'inbox' },
+                    { id: 'slicer_config', label: this.folder() ? t('tray.config_folder') : t('tray.choose_folder'), icon: 'settings' },
+                    { label: t('tray.recent'), icon: 'recent', children: recent },
                     SEP,
-                    { id: 'upload_file', label: 'Subir un archivo…', icon: 'upload', disabled: !this.config },
-                    { id: 'open_folder', label: 'Abrir carpeta', icon: 'folder', disabled: !this.config },
+                    { id: 'upload_file', label: t('tray.upload_file'), icon: 'upload', disabled: !this.config },
+                    { id: 'open_folder', label: t('tray.open_folder'), icon: 'folder', disabled: !this.folder() },
                 ],
             },
             ...this.driveSyncMenu(),
@@ -796,22 +799,22 @@ class Agent {
     refreshTray() {
         if (!this.uploadingName) {
             if (this.blocked === 'auth') {
-                this.trayStatus = this.loggingIn ? 'Esperando la autorización en el navegador…' : 'Sin sesión';
+                this.trayStatus = this.loggingIn ? t('tray.status_waiting_auth') : t('tray.status_no_session');
                 this.trayIcon = 'error';
             } else if (this.blocked === 'subscription') {
-                this.trayStatus = this.subscriptionCode === 'account_closing' ? 'Cuenta cerrada' : this.subscriptionCode === 'payment_disputed' ? 'Pago revertido: taller en pausa' : 'Suscripción vencida';
+                this.trayStatus = this.subscriptionCode === 'account_closing' ? t('tray.status_account_closed') : this.subscriptionCode === 'payment_disputed' ? t('tray.status_payment_reversed') : t('tray.status_subscription_expired');
                 this.trayIcon = 'error';
             } else if (this.blocked === 'version') {
-                this.trayStatus = 'Hay que actualizar para seguir subiendo';
+                this.trayStatus = t('tray.status_must_update');
                 this.trayIcon = 'error';
             } else if (this.paused) {
-                this.trayStatus = `⏸ Pausado${this.queue.length ? ` · ${this.queue.length} en espera` : ''}`;
+                this.trayStatus = `⏸ ${t('tray.status_paused')}${this.queue.length ? ` · ${t('tray.status_queued', { n: this.queue.length })}` : ''}`;
                 this.trayIcon = 'paused';
             } else if (this.config) {
-                this.trayStatus = this.driveSyncText ?? '✅ Sincronizado';
+                this.trayStatus = this.driveSyncText ?? (this.folder() || BRIDGE_ONLY ? `✅ ${t('tray.status_synced')}` : t('tray.status_no_folder'));
                 this.trayIcon = this.driveSyncText ? 'busy' : 'idle';
             } else {
-                this.trayStatus = 'Conectando…';
+                this.trayStatus = t('tray.status_connecting');
                 this.trayIcon = 'idle';
             }
         }
@@ -825,31 +828,31 @@ class Agent {
 
         const entries = mine.map((s) => {
             const running = this.driveSyncText?.startsWith(`Drive · ${s.name}:`);
-            const state = this.paused || !s.enabled ? 'en pausa' : running ? this.driveSyncText.slice(`Drive · ${s.name}: `.length) : s.status_label.toLowerCase();
+            const state = this.paused || !s.enabled ? t('tray.drive_paused') : running ? this.driveSyncText.slice(`Drive · ${s.name}: `.length) : s.status_label.toLowerCase();
             const id = (a) => `dsync:${s.id}:${a}`;
 
             return {
                 label: `${s.name} — ${state}`,
                 children: [
-                    { label: `${s.files_count} archivos · ${s.local_path}`, disabled: true },
+                    { label: `${t('tray.drive_files', { n: s.files_count })} · ${s.local_path}`, disabled: true },
                     ...(s.last_error ? [{ label: `⚠ ${s.last_error.slice(0, 80)}`, disabled: true }] : []),
                     SEP,
                     ...(s.blocked_deletions > 0
                         ? [
-                              { id: id('confirm'), label: `Confirmar ${s.blocked_deletions} borrados en Drive`, icon: 'check' },
-                              { id: id('keep'), label: 'Mantenerlos en Drive' },
+                              { id: id('confirm'), label: t('tray.drive_confirm', { n: s.blocked_deletions }), icon: 'check' },
+                              { id: id('keep'), label: t('tray.drive_keep') },
                               SEP,
                           ]
                         : []),
-                    { id: id('scan'), label: 'Sincronizar ahora', icon: 'resume', disabled: !s.enabled },
-                    { id: id('path'), label: 'Cambiar carpeta local…', icon: 'folder' },
-                    { id: id('mirror'), label: s.mirror_deletes ? 'Reflejar borrados: SÍ (desactivar)' : 'Reflejar borrados: no (activar)' },
-                    { id: id('open'), label: 'Abrir carpeta' },
+                    { id: id('scan'), label: t('tray.drive_scan'), icon: 'resume', disabled: !s.enabled },
+                    { id: id('path'), label: t('tray.drive_change_path'), icon: 'folder' },
+                    { id: id('mirror'), label: s.mirror_deletes ? t('tray.drive_mirror_on') : t('tray.drive_mirror_off') },
+                    { id: id('open'), label: t('tray.open_folder') },
                 ],
             };
         });
 
-        return [{ label: 'Sincronización Drive', icon: 'cloud', children: [...(entries.length > 0 ? entries : [{ label: 'Ninguna en esta computadora', disabled: true }]), SEP, { id: 'dsync:config', label: 'Configurar', icon: 'settings' }, { id: 'dsync:web', label: 'Ver todas en la web…' }] }];
+        return [{ label: t('tray.drive'), icon: 'cloud', children: [...(entries.length > 0 ? entries : [{ label: t('tray.drive_none'), disabled: true }]), SEP, { id: 'dsync:config', label: t('tray.drive_config'), icon: 'settings' }, { id: 'dsync:web', label: t('tray.drive_all_web') }] }];
     }
 
     /** Relee las sincronizaciones del server para el submenú (como mucho cada 20 s, salvo `force`). */
@@ -944,6 +947,7 @@ class Agent {
                 break;
             case 'open_folder':
                 if (!this.config) break;
+                if (!this.folder()) break;
                 ensureDir(this.folder());
                 openUrl(this.folder());
                 break;
@@ -1112,7 +1116,7 @@ class Agent {
         if (!this.config || this.blocked) return;
         let path;
         try {
-            path = await pickFile(this.folder());
+            path = await pickFile(this.folder() ?? homedir());
         } catch (err) {
             notify('No se pudo abrir el selector', err.message, 'error');
             return;
@@ -1378,8 +1382,10 @@ class Agent {
         }
     }
 
+    /** Carpeta de importación, o null si todavía no se eligió (nunca `resolve('')`: sería la carpeta actual). */
     folder() {
-        return resolve(expandHome(this.config.watch_folder));
+        const folder = String(this.config?.watch_folder ?? '').trim();
+        return folder === '' ? null : resolve(expandHome(folder));
     }
 
     async startWatcher() {
@@ -1390,6 +1396,11 @@ class Agent {
         this.queued.clear();
 
         const folder = this.folder();
+        if (folder === null) {
+            this.watcher = null;
+            log('No import folder chosen yet');
+            return;
+        }
         for (const dir of [folder, join(folder, UPLOADED_DIR), join(folder, ERROR_DIR)]) {
             ensureDir(dir);
         }
@@ -1580,7 +1591,7 @@ class Agent {
         try {
             if (mode === 'delete') {
                 rmSync(path, { force: true });
-            } else if (mode === 'move') {
+            } else if (mode === 'move' && this.folder()) {
                 renameSync(path, this.uniqueTarget(join(this.folder(), UPLOADED_DIR), basename(path)));
             }
         } catch (err) {
@@ -1589,6 +1600,7 @@ class Agent {
     }
 
     moveToError(path, reason) {
+        if (!this.folder()) return;
         try {
             const target = this.uniqueTarget(join(this.folder(), ERROR_DIR), basename(path));
             renameSync(path, target);

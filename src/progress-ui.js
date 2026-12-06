@@ -930,7 +930,7 @@ function trayImage(state, frame) {
     const S = 18;
     const img = $.NSImage.alloc.initWithSize($.NSMakeSize(S, S));
     img.lockFocus;
-    // Isotipo de HexPrint: hexágono de contorno con otro lleno en el centro.
+    // Isotipo de HexPrint: dos hexágonos de contorno y uno lleno en el centro.
     const hex = (r) => {
         const p = $.NSBezierPath.bezierPath;
         for (let i = 0; i < 6; i++) {
@@ -942,13 +942,15 @@ function trayImage(state, frame) {
         p.closePath;
         return p;
     };
-    const path = hex(7.8);
-    path.lineWidth = 1.6;
-    path.lineJoinStyle = $.NSLineJoinStyleRound;
     $.NSColor.blackColor.setFill;
-    hex(3.6).fill;
+    hex(2.2).fill;
     $.NSColor.blackColor.setStroke;
-    path.stroke;
+    for (const r of [8.1, 5.1]) {
+        const ring = hex(r);
+        ring.lineWidth = 1.4;
+        ring.lineJoinStyle = $.NSLineJoinStyleRound;
+        ring.stroke;
+    }
     if (state !== 'idle') {
         // Se borra la esquina antes de dibujar la marca, para que no se pise con las líneas del hexágono.
         $.NSGraphicsContext.currentContext.compositingOperation = $.NSCompositingOperationClear;

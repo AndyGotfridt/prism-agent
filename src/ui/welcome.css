@@ -1,0 +1,9 @@
+ button svg{width:16px;height:16px;vertical-align:-3px;margin-right:8px}button.alt{background:#fff;color:#374151;box-shadow:inset 0 0 0 1px #d1d5db}.warn{color:#b45309}
+ body{font:15px/1.5 -apple-system,"Segoe UI",sans-serif;background:#f3f4f6;color:#111827;margin:0;padding:32px 16px}main{max-width:720px;margin:auto}
+ .card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:24px;margin-bottom:12px}h1{font-size:22px;margin:0 0 4px}p{margin:4px 0}.m{color:#6b7280;font-size:13px}
+ input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font:inherit}
+ button{font:600 14px inherit;border:0;border-radius:8px;padding:11px 18px;background:#111827;color:#fff;cursor:pointer;margin-top:12px}button:disabled{opacity:.5}
+ .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:600px){.two{grid-template-columns:1fr}}.two .card{text-align:center;margin:0}
+ img{width:200px;height:200px;margin-top:10px}.code{font:700 20px ui-monospace,monospace;letter-spacing:3px}.ok{color:#15803d;font-weight:600}.bad{background:#fef2f2;color:#991b1b;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+ .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #f3f4f6}.row button{margin:0}
+ [hidden]{display:none!important}

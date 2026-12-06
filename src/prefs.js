@@ -11,7 +11,7 @@ import { STATE_DIR } from './state.js';
 const FILE = join(STATE_DIR, 'prefs.json');
 /** Canales de actualización (valores en inglés, como en el server; la etiqueta es de la UI). */
 export const CHANNELS = { stable: 'Estable', beta: 'Beta' };
-const DEFAULTS = { drive_progress_popup: true, update_channel: 'stable' };
+const DEFAULTS = { drive_progress_popup: true, update_channel: 'stable', lang: '' };
 
 /** Canal elegido en esta computadora (`stable` si falta o es inválido). Se lee del archivo cada vez: el CLI lo cambia desde otro proceso. */
 export function updateChannel() {
