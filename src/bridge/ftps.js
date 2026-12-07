@@ -249,29 +249,40 @@ export class FtpService {
     async put(printer, cmd, remote) {
         const api = this.getApi();
         if (!api) throw new Error('Sin conexión con el server');
+        // Dos orígenes: el server (token de un solo uso) o, con el archivo guardado en el Drive del cliente, Google directo
+        // (el server manda el id y un token de acceso de ~1 h; el archivo no pasa por el server).
+        const drive = cmd.payload?.drive ?? null;
         const token = String(cmd.payload?.token ?? '');
-        if (!/^[A-Za-z0-9]{20,100}$/.test(token)) throw new Error('Token de archivo inválido');
+        if (drive) {
+            if (!/^[A-Za-z0-9_-]{10,200}$/.test(String(drive.file_id ?? ''))) throw new Error('Archivo de Drive inválido');
+            if (!/^[A-Za-z0-9._~+/=-]{20,4096}$/.test(String(drive.access_token ?? ''))) throw new Error('Acceso a Drive inválido');
+        } else if (!/^[A-Za-z0-9]{20,100}$/.test(token)) throw new Error('Token de archivo inválido');
 
         const tmp = join(tmpdir(), `prisma-bridge-put-${cmd.id}.part`);
         try {
-            const res = await api.request('GET', `/bridge/files/${token}`, { raw: true });
-            if (!res.ok || !res.body) throw new Error(`El server no entregó el archivo (HTTP ${res.status})`);
+            const res = drive
+                ? await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(drive.file_id)}?alt=media`, { headers: { Authorization: `Bearer ${drive.access_token}` } })
+                : await api.request('GET', `/bridge/files/${token}`, { raw: true });
+            if (!res.ok || !res.body) throw new Error(drive ? `Google Drive no entregó el archivo (HTTP ${res.status})` : `El server no entregó el archivo (HTTP ${res.status})`);
             const declared = Number(cmd.payload?.size) || Number(res.headers.get('content-length')) || 0;
 
-            log(`Puente: bajando «${remote}» del server (${Math.round(declared / 1024 / 1024)} MB)`);
+            log(`Puente: bajando «${remote}» ${drive ? 'de Google Drive' : 'del server'} (${Math.round(declared / 1024 / 1024)} MB)`);
             const downProgress = this.progressReporter(api, cmd.id, 'download');
             await downProgress(0, declared, true);
             let got = 0;
+            const md5 = drive?.md5 ? createHash('md5') : null;
             const counter = new Transform({
                 transform(chunk, _enc, cb) {
                     got += chunk.length;
+                    md5?.update(chunk);
                     downProgress(got, declared);
                     cb(null, chunk);
                 },
             });
             await pipeline(Readable.fromWeb(res.body), counter, createWriteStream(tmp));
             const expected = statSync(tmp).size;
-            if (declared && expected !== declared) throw new Error(`Se bajaron ${expected} bytes del server y se esperaban ${declared}`);
+            if (declared && expected !== declared) throw new Error(`Se bajaron ${expected} bytes ${drive ? 'de Drive' : 'del server'} y se esperaban ${declared}`);
+            if (md5 && md5.digest('hex') !== String(drive.md5).toLowerCase()) throw new Error('El archivo que bajó de Drive llegó distinto de lo guardado');
 
             const progress = this.progressReporter(api, cmd.id, 'upload');
             await progress(0, expected, true);

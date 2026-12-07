@@ -14,6 +14,10 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## Sin publicar
+
+- Puente: `ftp.put` baja el archivo directo de Google Drive cuando el server manda `drive` (`file_id`, token de acceso de ~1 h, `size`, `md5`) en lugar de `token`. Lo verifica (tamaño y md5) y lo sube a la impresora igual que siempre; el archivo no pasa por el server. El puente informa `caps: ['drive_direct']` en su estado y el server sólo usa este camino con los que lo informan. Sin cambiar la versión.
+
 ## 1.1.35 (beta) — 2026-12-06
 
 - Sin emojis: el estado del ícono («Sincronizado», «Pausado»), el error de la tarjeta de Drive (ahora con icono) y las páginas del login en el navegador.
