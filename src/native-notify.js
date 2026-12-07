@@ -22,8 +22,11 @@ import { showNativeWindows } from './windows-toast.js';
  */
 
 const HELPER_DIR = join(STATE_DIR, 'helpers');
-const HELPER_APP = join(HELPER_DIR, 'PrismaNotify.app');
+const HELPER_APP = join(HELPER_DIR, 'HexPrintNotify.app');
 const HELPER_BIN = join(HELPER_APP, 'Contents', 'MacOS', 'PrismaNotify');
+// El ayudante anterior (otro nombre y otro identificador): macOS recordaba su nombre «Prisma Sync» y su icono viejo.
+const LEGACY_HELPER_APP = join(HELPER_DIR, 'PrismaNotify.app');
+const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister';
 const HASH_FILE = join(HELPER_DIR, 'PrismaNotify.sha256');
 /** Donde el ayudante deja lo que el usuario respondió a un botón `api` (run.js lo recoge). */
 export const RESPONSES_DIR = join(STATE_DIR, 'alert-responses');
@@ -57,12 +60,20 @@ function run(cmd, args, timeoutMs = 20_000) {
     });
 }
 
+/** Borra el ayudante anterior y lo da de baja en el registro de apps de macOS, así deja de mostrarse con el nombre y el icono viejos. */
+async function removeLegacyHelper() {
+    if (!existsSync(LEGACY_HELPER_APP)) return;
+    if (existsSync(LSREGISTER)) await run(LSREGISTER, ['-u', LEGACY_HELPER_APP], 10_000);
+    rmSync(LEGACY_HELPER_APP, { recursive: true, force: true });
+}
+
 /** Extrae el ayudante si falta o cambió (por hash) y comprueba que arranca. */
 async function ensureHelper() {
     if (helperReady !== null) return helperReady;
     helperReady = (async () => {
         const archive = await helperArchive();
         if (!archive) return false;
+        await removeLegacyHelper();
         const hash = createHash('sha256').update(archive).digest('hex');
         const current = existsSync(HASH_FILE) ? readFileSync(HASH_FILE, 'utf8').trim() : '';
         if (current !== hash || !existsSync(HELPER_BIN)) {
