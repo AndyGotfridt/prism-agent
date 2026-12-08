@@ -14,6 +14,10 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## Sin publicar
+
+- Drive: cerrar la ventanita de avance con la X ya no apaga la preferencia ni muestra el aviso «Ventanita de Drive oculta»; sólo la oculta hasta que termina esa sincronización. Quien la había cerrado antes la tiene apagada: se prende en Ajustes.
+
 ## 1.1.36 (beta) — 2026-12-07
 
 - Avisos de macOS: el ayudante pasa a `HexPrintNotify.app` con identificador `com.hexprint.agent.notify`. macOS guardaba el nombre «Prisma Sync» y el icono viejo por el identificador anterior; con uno nuevo se registra de cero con «HexPrint Agent» y el icono actual. Al arrancar, el agente borra el ayudante anterior y lo da de baja en Launch Services. La primera vez macOS vuelve a pedir permiso de notificaciones (Ajustes del Sistema, Notificaciones, HexPrint Agent). Sin probar en Windows.

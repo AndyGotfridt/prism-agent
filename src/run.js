@@ -240,10 +240,12 @@ class Agent {
         });
         this.driveSyncPopup = false;
         onLanguageChange(() => this.refreshTray());
+        // Cerrarla con la X la oculta sólo hasta que termine esta sincronización, sin otro aviso.
+        // Para no verla nunca está el interruptor de Ajustes (`drive_progress_popup`).
+        this.driveSyncDismissed = false;
         onKindClosed('drive', () => {
-            writePrefs({ drive_progress_popup: false });
+            this.driveSyncDismissed = true;
             this.driveSyncPopup = false;
-            showMessage('Ventanita de Drive oculta', 'Para volver a verla: Configurar → Sincronización Drive.');
         });
         this.bridge = new Bridge(() => this.api); // puente con las impresoras de la LAN (si la web lo prende)
         this.driveSyncRev = null; // revisión de las sincronizaciones que informa GET /commands
@@ -253,6 +255,7 @@ class Agent {
             status: (text) => {
                 const ended = this.driveSyncText !== null && text === null;
                 this.driveSyncText = text;
+                if (text === null) this.driveSyncDismissed = false;
                 this.showDriveProgress();
                 this.refreshTray();
                 if (ended) this.loadDriveSyncs(true);
@@ -263,7 +266,7 @@ class Agent {
     /** Ventanita con el avance de Drive (suma de las carpetas que están sincronizando). */
     showDriveProgress() {
         const all = Object.values(this.driveSync.progress());
-        if (this.driveSyncText === null || all.length === 0 || !readPrefs().drive_progress_popup) {
+        if (this.driveSyncText === null || all.length === 0 || this.driveSyncDismissed || !readPrefs().drive_progress_popup) {
             if (this.driveSyncPopup) hideProgress();
             this.driveSyncPopup = false;
 
