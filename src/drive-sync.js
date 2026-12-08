@@ -26,8 +26,8 @@ import { sha256File, withRetry } from './uploader.js';
  * el md5, y lo que se pisa o se borra va a `.prisma-papelera` (nunca se pierde nada sin red).
  */
 
-/** 32 MiB: múltiplo de 256 KiB, como pide Google para las partes de una subida resumible. */
-const CHUNK_BYTES = 32 * 262144; // 8 MB (múltiplo de 256 KB): con partes más grandes la barra avanza a saltos
+/** 8 MiB: Google pide múltiplos de 256 KiB; con partes más grandes la barra de avance iba a saltos. */
+const CHUNK_BYTES = 32 * 262144;
 const PLAN_BATCH = 100;
 const FULL_SCAN_EVERY_MS = 6 * 60 * 60 * 1000;
 const RETRY_SCAN_MS = 10 * 60 * 1000;
