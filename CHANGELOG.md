@@ -14,6 +14,10 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## Sin publicar
+
+- Actualización: la pantalla de Inicio muestra una barra con el porcentaje, los megas y el tiempo que falta mientras baja e instala la versión nueva.
+
 ## 1.1.37 (beta) — 2026-12-08
 
 - Drive: cerrar la ventanita de avance con la X ya no apaga la preferencia ni muestra el aviso «Ventanita de Drive oculta»; sólo la oculta hasta que termina esa sincronización. Quien la había cerrado antes la tiene apagada: se prende en Ajustes.

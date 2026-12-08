@@ -312,10 +312,25 @@ function act2(id, extra){ return call('POST','action',Object.assign({id:id}, ext
 function btn(icon, text, fn, cls){ var b = el('button',{className:cls||''}); lab(b, icon, text); b.onclick = fn; return b; }
 function statBox(n, label, sub){ return el('div',{className:'stat3'},[el('small',{textContent:label}), el('b',{textContent:String(n)}), el('small',{textContent:sub})]); }
 async function loadHome(){
-  try { home = await call('GET','home'); } catch(e){ return; }
+  try { home = await call('GET','home'); } catch(e){
+    // El agente se cierra para arrancar con la versión nueva: se avisa en vez de dejar la barra congelada.
+    if(home && home.updating){ renderUpdating({ version: home.updating.version, pct: 100, detail: T['home.restarting'] }); }
+    return;
+  }
   renderHome(home); renderSettings(home);
+  // Mientras actualiza se refresca más seguido, para que la barra avance.
+  if(home.updating && !updateTimer) updateTimer = setInterval(loadHome, 700);
+  if(!home.updating && updateTimer){ clearInterval(updateTimer); updateTimer = null; }
+}
+var updateTimer = null;
+function renderUpdating(u){
+  var a = $('hAlert'); a.className = 'alert info';
+  var bar = el('div',{className:'bar'+(u.pct === null ? ' ind' : '')},[el('i',{style: u.pct === null ? '' : 'width:'+u.pct+'%'})]);
+  var box = el('div',{className:'prog'},[ bar, el('div',{className:'cur',textContent:(u.pct === null ? '' : u.pct+'% · ')+u.detail}) ]);
+  a.replaceChildren(ic('download'), el('div',{className:'grow'},[ el('b',{textContent:T['home.updating'].replace('{v}', u.version)}), box ]));
 }
 function renderHome(h){
+  if(h.updating){ renderUpdating(h.updating); } else {
   var a = $('hAlert'), kind = 'ok', icon = 'check', text = h.status;
   var actions = [];
   if(!h.signedIn){ kind = 'warn'; icon = 'warn'; actions.push(btn('logout',T['home.login'],function(){ act2('login'); },'primary')); }
@@ -326,6 +341,7 @@ function renderHome(h){
   var body = el('div',{className:'grow'},[el('b',{textContent:text}), el('div',{textContent: h.signedIn ? T['home.workshop'].replace('{host}', h.host) : h.host})]);
   if(actions.length){ var r = el('div',{className:'row'}); actions.forEach(function(x){ r.append(x); }); body.append(r); }
   a.replaceChildren(ic(icon), body);
+  }
 
   var st = $('hStats'); st.replaceChildren();
   st.append(statBox(h.pending === null ? '–' : h.pending, T['home.stat_pending'], T['home.stat_pending_sub']),
@@ -353,7 +369,7 @@ function renderSettings(h){
   var auto = $('stAuto'); if(document.activeElement !== auto){ auto.checked = h.autostart === true; auto.disabled = h.autostart === null; }
   $('stVersion').textContent = T['settings.version'].replace('{v}', h.version) + ' · ' + (h.update ? T['home.update_ready'].replace('{v}', h.update) : T['settings.uptodate']);
   lab($('stCheck'), h.update ? 'download' : 'sync', h.checkingUpdates ? T['settings.checking'] : (h.update ? T['home.update_now'] : T['settings.check']));
-  $('stCheck').disabled = h.checkingUpdates; $('stCheck').onclick = function(){ act2(h.update ? 'update' : 'check_updates'); };
+  $('stCheck').disabled = h.checkingUpdates || Boolean(h.updating); $('stCheck').onclick = function(){ act2(h.update ? 'update' : 'check_updates'); };
   var ch = $('stChannels');
   if(ch.dataset.sig !== h.channel + h.channels.map(function(c){ return c.id; }).join()){
     ch.dataset.sig = h.channel + h.channels.map(function(c){ return c.id; }).join(); ch.replaceChildren();

@@ -189,6 +189,7 @@ class Agent {
         this.update = null; // agent_update de /config
         this.updateCommands = null;
         this.updateChannels = ['stable']; // canales que ofrece el server (beta sólo si hay una versión beta)
+        this.updateProgress = null; // { version, pct, detail } mientras se baja e instala (barra de la ventana local)
         this.updating = false;
         this.autoUpdate = false; // «Actualizar solo» (por puente, desde Prisma): instala sin preguntar
         this.lastUpdateRequest = null; // último «Actualizar ahora» atendido (marca de tiempo del server)
@@ -608,12 +609,16 @@ class Agent {
             while (this.busy || this.queue.length > 0 || this.picking) await sleep(2000);
 
             log(`Updating to ${latest}`);
+            this.updateProgress = { version: latest, pct: null, detail: 'Bajando la versión nueva' };
             this.setTrayStatus(`${verb} la ${latest}…`, 'busy');
             showProgress({ title: `${verb} ${latest}…`, text: 'Bajando la versión nueva', pct: null }, { force: true });
             const started = Date.now();
             let lastTrayPct = -1;
             await installUpdate(this.update, {
                 onProgress: (received, total) => {
+                    this.updateProgress = total
+                        ? { version: latest, pct: Math.min(100, Math.floor((received / total) * 100)), detail: `${formatMb(received)} de ${formatMb(total)}${remaining(started, received, total)}` }
+                        : { version: latest, pct: null, detail: `Bajando · ${formatMb(received)}` };
                     if (!total) {
                         showProgress({ title: `${verb} ${latest}…`, text: `Bajando · ${formatMb(received)}`, pct: null });
                         return;
@@ -630,12 +635,17 @@ class Agent {
                         this.setTrayStatus(`${verb} la ${latest} - ${Math.floor(pct)}%`, 'busy');
                     }
                 },
-                onVerify: () => showProgress({ title: `${verb} ${latest}…`, text: 'Verificando la descarga', pct: null }, { force: true }),
+                onVerify: () => {
+                    this.updateProgress = { version: latest, pct: 100, detail: 'Verificando la descarga' };
+                    showProgress({ title: `${verb} ${latest}…`, text: 'Verificando la descarga', pct: null }, { force: true });
+                },
             });
+            this.updateProgress = { version: latest, pct: 100, detail: 'Reiniciando' };
             showProgress({ title: `${verb} ${latest}…`, text: 'Reiniciando', pct: null }, { force: true });
             markPending(VERSION, latest);
             await this.restartAfterUpdate(latest);
         } catch (err) {
+            this.updateProgress = null;
             warn(`Update to ${latest} failed: ${err.message}`);
             notify(`No se pudo actualizar a la ${latest}`, `${err.message}. Vuelvo a intentar en una hora.`, 'error');
             snooze(latest, HOUR_MS, 'failed');
@@ -959,6 +969,7 @@ class Agent {
 
         return {
             version: VERSION,
+            updating: this.updateProgress,
             signedIn: this.config !== null && this.blocked !== 'auth',
             blocked: this.blocked ?? null,
             status: this.trayStatus,
