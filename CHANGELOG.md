@@ -14,7 +14,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
-## Sin publicar
+## 1.1.37 (beta) — 2026-12-08
 
 - Drive: cerrar la ventanita de avance con la X ya no apaga la preferencia ni muestra el aviso «Ventanita de Drive oculta»; sólo la oculta hasta que termina esa sincronización. Quien la había cerrado antes la tiene apagada: se prende en Ajustes.
 - Drive: avance en megas con tiempo restante (subida y bajada; en dos sentidos sigue por cantidad de archivos), tarjeta de avance en Inicio, avance también al subir cambios sueltos y resumen al terminar. Las partes de subida bajan de 32 a 8 MB para que la barra avance más seguido.
