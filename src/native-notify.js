@@ -141,12 +141,16 @@ export async function showNative({ title, text = '', image = null, actions = [],
                     const line = buf.slice(0, end);
                     buf = buf.slice(end + 1);
                     let status = 'error';
-                    try { status = JSON.parse(line).status; } catch { /* queda error */ }
+                    let style = null;
+                    try { ({ status, style = null } = JSON.parse(line)); } catch { /* queda error */ }
                     if (!first) {
                         if (status === 'response') onResponse?.();
                         continue;
                     }
                     first = false;
+                    // Para diagnosticar «no veo los botones»: con `banner` van bajo «Opciones»; con `none` no se ven.
+                    if (status === 'posted') log(`Alert #${alertId}: native notification, style ${style ?? 'unknown'}, ${spec.actions.length} buttons`);
+                    else if (status !== 'denied') log(`Alert #${alertId}: native notification failed (${status}), using the agent window`);
                     if (status === 'denied') {
                         helperDenied = true;
                         log('Native notifications are not allowed for the helper: using the agent window');

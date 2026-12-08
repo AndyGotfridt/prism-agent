@@ -172,13 +172,27 @@ center.requestAuthorization(options: [.alert, .sound]) { granted, error in
         }
     }
 
-    center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)) { error in
-        if let error = error {
-            emit(["status": "error", "message": error.localizedDescription])
-            exit(1)
+    // Con estilo «Tira» macOS esconde los botones bajo «Opciones»: si el aviso pide una respuesta, se dice
+    // dónde están. El estilo también vuelve en el estado, para que quede en el log del agente.
+    center.getNotificationSettings { settings in
+        let style: String
+        switch settings.alertStyle {
+        case .banner: style = "banner"
+        case .alert: style = "alert"
+        default: style = "none"
         }
-        emit(["status": "posted"])
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { exit(0) }
+        if style == "banner" && !apis.isEmpty {
+            content.subtitle = "Pasá el mouse y tocá Opciones para responder"
+        }
+
+        center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)) { error in
+            if let error = error {
+                emit(["status": "error", "message": error.localizedDescription])
+                exit(1)
+            }
+            emit(["status": "posted", "style": style])
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { exit(0) }
+        }
     }
 }
 

@@ -12,5 +12,7 @@
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>LSUIElement</key><true/>
+    <!-- Estilo «Alertas» por defecto: el aviso se queda hasta que respondan y muestra sus botones. -->
+    <key>NSUserNotificationAlertStyle</key><string>alert</string>
 </dict>
 </plist>
