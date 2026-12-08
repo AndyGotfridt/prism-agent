@@ -14,7 +14,9 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
-## Sin publicar
+## 1.1.38 (beta) — 2026-12-08
+
+- Avisos de macOS: los que piden respuesta (apagar la impresora, aprobar) no mostraban los botones a la vista. Desde el identificador nuevo de la 1.1.36, macOS registró la app con estilo «Tira», que los esconde bajo «Opciones». El ayudante declara estilo «Alertas» por defecto, y si igual está en «Tira» agrega un subtítulo que dice dónde responder. El log anota con qué estilo salió cada aviso. macOS no cambia el estilo de una app ya registrada: se cambia en Ajustes del Sistema, Notificaciones, HexPrint Agent.
 
 - Actualización: la pantalla de Inicio muestra una barra con el porcentaje, los megas y el tiempo que falta mientras baja e instala la versión nueva.
 
