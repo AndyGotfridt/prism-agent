@@ -255,12 +255,35 @@ class Agent {
             status: (text) => {
                 const ended = this.driveSyncText !== null && text === null;
                 this.driveSyncText = text;
-                if (text === null) this.driveSyncDismissed = false;
+                if (text === null) {
+                    this.driveSummaryHidden = this.driveSyncDismissed;
+                    this.driveSyncDismissed = false;
+                }
                 this.showDriveProgress();
                 this.refreshTray();
                 if (ended) this.loadDriveSyncs(true);
             },
+            tick: () => {
+                if (Date.now() - (this.driveTickAt ?? 0) < 500) return;
+                this.driveTickAt = Date.now();
+                this.showDriveProgress();
+            },
+            done: (result) => this.showDriveSummary(result),
         });
+    }
+
+    /** Resumen al terminar. Un archivo suelto que sube en segundos no lo amerita. */
+    showDriveSummary({ uploaded = 0, downloaded = 0, failed = 0, since = null }) {
+        const long = since !== null && Date.now() - since > 10_000;
+        if (this.driveSummaryHidden || !readPrefs().drive_progress_popup || (uploaded + downloaded < 2 && failed === 0 && !(long && uploaded + downloaded > 0))) return;
+
+        const parts = [
+            uploaded > 0 ? `${uploaded} ${uploaded === 1 ? 'subido' : 'subidos'}` : null,
+            downloaded > 0 ? `${downloaded} ${downloaded === 1 ? 'bajado' : 'bajados'}` : null,
+            failed > 0 ? `${failed} con error (se reintenta solo)` : null,
+        ].filter(Boolean);
+        this.driveSyncPopup = false;
+        showMessage(failed > 0 ? 'Drive: terminó con errores' : 'Drive al día', parts.join(' · '), failed > 0 ? 'error' : 'info');
     }
 
     /** Ventanita con el avance de Drive (suma de las carpetas que están sincronizando). */
@@ -284,11 +307,14 @@ class Agent {
 
             return;
         }
-        const pct = Math.floor((processed / planned) * 100);
+        // Con una sola carpeta, el porcentaje y los megas son los suyos; con varias, por cantidad de archivos.
+        const only = all.length === 1 ? all[0] : null;
+        const pct = only?.pct ?? Math.floor((processed / planned) * 100);
+        const detail = only?.detail ? ` · ${only.detail}` : '';
         showProgress({
             kind: 'drive',
             title: `Sincronizando con Drive - ${pct}%`,
-            text: `${processed} de ${planned}${walking ? '+' : ''} procesados · ${Math.max(planned - processed, 0)} pendientes${failed ? ` · ${failed} con error` : ''}${current ? ` · ${current}` : ''}`,
+            text: `${processed} de ${planned}${walking ? '+' : ''} archivos${detail}${failed ? ` · ${failed} con error` : ''}${current ? ` · ${current}` : ''}`,
             pct,
         });
     }

@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { watch } from 'chokidar';
 import { ApiError } from './api.js';
+import { formatMb, remaining } from './format.js';
 import { ensureDir } from './fs-util.js';
 import { log, warn } from './log.js';
 import { STATE_DIR } from './state.js';
@@ -26,7 +27,7 @@ import { sha256File, withRetry } from './uploader.js';
  */
 
 /** 32 MiB: múltiplo de 256 KiB, como pide Google para las partes de una subida resumible. */
-const CHUNK_BYTES = 128 * 262144;
+const CHUNK_BYTES = 32 * 262144; // 8 MB (múltiplo de 256 KB): con partes más grandes la barra avanza a saltos
 const PLAN_BATCH = 100;
 const FULL_SCAN_EVERY_MS = 6 * 60 * 60 * 1000;
 const RETRY_SCAN_MS = 10 * 60 * 1000;
@@ -172,6 +173,32 @@ async function putResumable(sessionUrl, path, size, { onBytes } = {}) {
     throw new Error('La subida no terminó en Google.');
 }
 
+/** Contadores de bytes de una revisión: `moved` son los archivos terminados y `partial` lo que va del actual. */
+const byteCounters = () => ({ total: 0, moved: 0, partial: 0, since: null });
+
+function startFile(bytes) {
+    bytes.partial = 0;
+    bytes.since ??= Date.now();
+}
+
+function endFile(bytes, size) {
+    bytes.moved += size;
+    bytes.partial = 0;
+}
+
+/** El avance con los megas y el tiempo que falta ya escritos. Sin total conocido (dos sentidos) va por archivos. */
+function describe({ bytes, ...p }) {
+    if (!bytes || bytes.total <= 0) return { ...p, pct: p.planned > 0 ? Math.min(100, Math.floor((p.processed * 100) / p.planned)) : null, detail: '' };
+    const done = Math.min(bytes.total, bytes.moved + bytes.partial);
+    const eta = p.walking || bytes.since === null ? '' : remaining(bytes.since, done, bytes.total).trim();
+
+    return {
+        ...p,
+        pct: Math.floor((done * 100) / bytes.total),
+        detail: `${formatMb(done)} de ${formatMb(bytes.total)}${p.walking ? '+' : ''}${eta ? ` · ${eta}` : ''}`,
+    };
+}
+
 /** Una carpeta local sincronizada hacia Drive: revisión completa + watcher + borrados. */
 class SyncTask {
     constructor(host, spec) {
@@ -303,8 +330,9 @@ class SyncTask {
         let planned = 0; // archivos que el server pidió subir (crece mientras se recorre la carpeta)
         let walking = true;
         let error = null;
+        const bytes = byteCounters();
         const publish = (current = null) => {
-            this.progress = { seen, planned, processed, uploaded, failed, walking, current };
+            this.progress = { seen, planned, processed, uploaded, failed, walking, current, bytes };
         };
 
         try {
@@ -331,6 +359,7 @@ class SyncTask {
                 );
                 const wanted = new Set(data.upload);
                 planned += wanted.size;
+                bytes.total += files.reduce((n, f) => n + (wanted.has(f.path) ? f.size : 0), 0);
                 for (const file of files) {
                     if (!wanted.has(file.path)) continue;
                     if (this.shouldStop()) {
@@ -342,7 +371,12 @@ class SyncTask {
                     publish(basename(file.path));
                     const pct = Math.floor((processed / Math.max(planned, 1)) * 100);
                     this.host.status(`Drive · ${this.name}: ${pct}% · subiendo ${processed + 1} de ${planned}${walking ? '+' : ''} · ${basename(file.path)}`);
-                    const result = await this.pushFile(file);
+                    startFile(bytes);
+                    const result = await this.pushFile(file, (sent) => {
+                        bytes.partial = sent;
+                        this.host.tick();
+                    });
+                    endFile(bytes, file.size);
                     processed++;
                     if (result === 'uploaded') uploaded++;
                     else if (result === 'failed') failed++;
@@ -383,6 +417,7 @@ class SyncTask {
             this.saveCache();
             this.host.status(null);
         }
+        if (!aborted) this.host.done({ uploaded, failed, since: bytes.since });
 
         // Sin conexión con el server, el aviso final tampoco llega: se reintenta más tarde.
         try {
@@ -415,7 +450,7 @@ class SyncTask {
     // --- Un archivo -----------------------------------------------------------------------
 
     /** @returns {Promise<'uploaded'|'skipped'|'failed'|'changed'>} */
-    async pushFile(file) {
+    async pushFile(file, onBytes) {
         for (let attempt = 1; attempt <= 2; attempt++) {
             try {
                 const { data: start } = await withRetry(`${file.path} start`, () =>
@@ -424,7 +459,7 @@ class SyncTask {
 
                 if (start.action === 'done') return 'uploaded';
 
-                const driveId = await putResumable(start.session_url, file.abs, file.size);
+                const driveId = await putResumable(start.session_url, file.abs, file.size, { onBytes });
 
                 // Cambió mientras se subía: no se da por sincronizado (la próxima pasada lo repite).
                 const after = await stat(file.abs);
@@ -499,26 +534,42 @@ class SyncTask {
 
         for (let i = 0; i < infos.length; i += PLAN_BATCH) {
             const files = infos.slice(i, i + PLAN_BATCH);
+            let summary = null;
             try {
                 const { data } = await withRetry('drive-sync plan', () =>
                     this.api().post(this.path('/plan'), { scan_id: null, files: files.map((f) => ({ path: f.path, size: f.size, sha256: f.sha256 })) }),
                 );
                 const wanted = new Set(data.upload);
                 let n = 0;
+                let failed = 0;
+                const bytes = byteCounters();
+                bytes.total = files.reduce((sum, f) => sum + (wanted.has(f.path) ? f.size : 0), 0);
                 for (const file of files) {
                     if (!wanted.has(file.path)) continue;
+                    // Con una revisión completa en curso no se llega acá (van encadenadas).
+                    this.progress = { seen: files.length, planned: wanted.size, processed: n, uploaded: n - failed, failed, walking: false, current: basename(file.path), bytes };
                     this.host.status(`Drive · ${this.name}: subiendo ${++n} de ${wanted.size} · ${basename(file.path)}`);
-                    const result = await this.pushFile(file);
+                    startFile(bytes);
+                    const result = await this.pushFile(file, (sent) => {
+                        bytes.partial = sent;
+                        this.host.tick();
+                    });
+                    endFile(bytes, file.size);
+                    if (result === 'failed') failed++;
                     if (result === 'failed') this.scheduleRetry();
                     if (result === 'changed') this.pending.add(file.abs);
                 }
+                if (n > 0) summary = { uploaded: n - failed, failed, since: bytes.since };
             } catch (err) {
                 warn(`Drive sync «${this.name}»: ${err.message}`);
                 // Se re-encolan para la próxima revisión (no se pierde: la pasada completa los ve).
                 this.scheduleRetry();
             } finally {
+                this.progress = null;
                 this.host.status(null);
             }
+            // Después de cerrar el avance, para que el resumen no quede tapado ni oculto.
+            if (summary !== null) this.host.done(summary);
         }
 
         this.saveCache();
@@ -704,7 +755,7 @@ class PullTask {
         if (this.shouldStop()) return;
         this.scanning = true;
         const scanId = randomUUID();
-        const p = { seen: 0, planned: 0, processed: 0, uploaded: 0, failed: 0, walking: true, current: null };
+        const p = { seen: 0, planned: 0, processed: 0, uploaded: 0, failed: 0, walking: true, current: null, bytes: byteCounters() };
         this.progress = p;
         const seenPaths = new Set();
         let skippedFiles = 0;
@@ -779,6 +830,7 @@ class PullTask {
             this.saveState();
             this.host.status(null);
         }
+        if (!aborted) this.host.done({ downloaded: p.uploaded, failed: p.failed, since: p.bytes.since });
 
         try {
             await withRetry('drive-sync finish', () =>
@@ -838,6 +890,8 @@ class PullTask {
         if (local && known && known.md5 === entry.md5) return;
 
         p.planned++;
+        p.bytes.total += entry.size;
+        startFile(p.bytes);
         p.current = basename(rel);
         const pct = Math.floor((p.processed / Math.max(p.planned, 1)) * 100);
         this.host.status(`Drive · ${this.name}: ${pct}% · bajando ${p.processed + 1} de ${p.planned}${p.walking ? '+' : ''} · ${basename(rel)}`);
@@ -845,7 +899,10 @@ class PullTask {
         const part = `${abs}.part`;
         try {
             ensureDir(dirname(abs));
-            await this.download(entry, part);
+            await this.download(entry, part, (received) => {
+                p.bytes.partial = received;
+                this.host.tick();
+            });
 
             // Lo local que no es una versión de Drive ya conocida (lo editó alguien, o ya existía) no se pisa sin red.
             if (local && local.md5 !== known?.md5) this.toTrash(abs, rel);
@@ -859,12 +916,13 @@ class PullTask {
             rmSync(part, { force: true });
             throw err;
         } finally {
+            endFile(p.bytes, entry.size);
             p.processed++;
         }
     }
 
     /** Baja el contenido a `part`, reanudando con Range ante cortes, y verifica tamaño y md5. */
-    async download(entry, part) {
+    async download(entry, part, onBytes) {
         rmSync(part, { force: true });
         const fd = openSync(part, 'w');
         const hash = createHash('md5');
@@ -907,6 +965,7 @@ class PullTask {
                         writeSync(fd, chunk);
                         hash.update(chunk);
                         offset += chunk.length;
+                        onBytes?.(offset);
                     }
                     failures = 0;
                 } catch (err) {
@@ -1046,7 +1105,7 @@ class BothTask extends PullTask {
         if (this.shouldStop()) return;
         this.scanning = true;
         const scanId = randomUUID();
-        const p = { seen: 0, planned: 0, processed: 0, uploaded: 0, failed: 0, walking: true, current: null };
+        const p = { seen: 0, planned: 0, processed: 0, uploaded: 0, failed: 0, walking: true, current: null, bytes: byteCounters() };
         this.progress = p;
         const done = { uploaded: 0, downloaded: 0, deleted: 0 };
         let skippedFiles = 0;
@@ -1115,6 +1174,8 @@ class BothTask extends PullTask {
             this.saveState();
             this.host.status(null);
         }
+        // En dos sentidos el server no informa tamaños: se avisa lo hecho, sin avance en megas.
+        if (!aborted) this.host.done({ uploaded: done.uploaded, downloaded: done.downloaded, failed: p.failed, since: null });
 
         try {
             await withRetry('drive-sync finish', () =>
@@ -1323,7 +1384,7 @@ class BothTask extends PullTask {
 
 /**
  * Administra las tareas de sincronización de esta computadora según `drive_syncs` de /config.
- * `host`: { api(), isPaused(), status(text|null) }.
+ * `host`: { api(), isPaused(), status(text|null), tick() (avanzaron bytes), done({uploaded, downloaded, failed, since}) }.
  */
 export class DriveSyncRunner {
     constructor(host) {
@@ -1335,7 +1396,7 @@ export class DriveSyncRunner {
     /** Avance de las revisiones en curso: id de la sincronización → progreso. */
     progress() {
         const out = {};
-        for (const [id, { task }] of this.tasks) if (task.progress) out[id] = task.progress;
+        for (const [id, { task }] of this.tasks) if (task.progress) out[id] = { ...describe(task.progress), name: task.name };
 
         return out;
     }
@@ -1363,6 +1424,8 @@ export class DriveSyncRunner {
                     api: () => this.host.api(),
                     isPaused: () => this.host.isPaused(),
                     status: (text) => this.setStatus(text),
+                    tick: () => this.host.tick(),
+                    done: (result) => this.host.done(result),
                 },
                 spec,
             );

@@ -60,7 +60,7 @@ function fillProg(b, p){
   b.replaceChildren(); b.hidden = !p;
   if(!p) return;
   var pending = Math.max(p.planned - p.processed, 0);
-  var pct = p.planned > 0 ? Math.min(100, Math.floor(p.processed * 100 / p.planned)) : null;
+  var pct = p.planned > 0 ? p.pct : null;
   var top = el('div',{className:'top'});
   if(pct === null){
     top.append(el('span',{textContent: p.walking ? T['drive.scanning'].replace('{n}',p.seen) : T['drive.uptodate']}));
@@ -73,6 +73,7 @@ function fillProg(b, p){
     var st = el('div',{className:'stats'},[ stat(T['drive.processed'], p.processed + ' / ' + p.planned + (p.walking?'+':'')), stat(T['drive.pending'], pending), stat(T['drive.uploaded'], p.uploaded) ]);
     if(p.failed > 0) st.append(stat(T['drive.failed'], p.failed, true));
     b.append(st);
+    if(p.detail) b.append(el('div',{className:'cur',textContent:p.detail}));
     if(p.current) b.append(el('div',{className:'cur',textContent:T['drive.now'] + p.current}));
   }
 }
@@ -80,7 +81,17 @@ async function loadProgress(){
   try {
     state.prog = await call('GET','progress');
     document.querySelectorAll('.prog[data-id]').forEach(function(b){ fillProg(b, state.prog[b.dataset.id]); });
+    homeProgress();
   } catch(e){}
+}
+// Inicio: una tarjeta con las carpetas que están sincronizando; sin ninguna, no se ve.
+function homeProgress(){
+  var ids = Object.keys(state.prog);
+  $('hDrive').hidden = !ids.length;
+  $('hDriveList').replaceChildren.apply($('hDriveList'), ids.map(function(id){
+    var box = el('div',{className:'prog'}); fillProg(box, state.prog[id]);
+    return el('div',{},[ el('div',{className:'name',textContent:state.prog[id].name}), box ]);
+  }));
 }
 function card(s){
   var c = el('div',{className:'card'});
