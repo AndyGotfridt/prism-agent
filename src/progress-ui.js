@@ -262,7 +262,7 @@ function watchKindClose(active) {
 /**
  * Ícono del agente con su menú. Mientras el agente corre, el auxiliar queda abierto (el agente
  * renueva `alive` cada 15 s); si el agente muere, a los 60 s se va el ícono.
- * @param {{ status: string, icon?: 'idle'|'busy'|'paused'|'error', menu: TrayItem[], default?: string, badge?: number }} state
+ * @param {{ status: string, icon?: 'idle'|'busy'|'paused'|'error', menu: TrayItem[], default?: string, badge?: number, live?: object|null, pill?: object|null }} state
  *   `status`: tooltip del ícono. `menu`: el menú entero, en orden. `default`: acción del doble
  *   click en Windows. `badge`: número sobre el ícono (notificaciones sin leer; 0 = sin número).
  * @param {(action: string) => void} onAction  click en un ítem del menú
@@ -328,6 +328,7 @@ const TRAY_ICONS = {
     notifications: { sf: 'bell', glyph: 0xEA8F },
     recent: { sf: 'clock.arrow.circlepath', glyph: 0xE81C },
     upload: { sf: 'square.and.arrow.up', glyph: 0xE898 },
+    printer: { sf: 'printer', glyph: 0xE749 },
     folder: { sf: 'folder', glyph: 0xE8B7 },
     cloud: { sf: 'icloud.and.arrow.up', glyph: 0xE753 },
     settings: { sf: 'gearshape', glyph: 0xE713 },
@@ -836,6 +837,22 @@ ObjC.registerSubclass({
                 hide();
             },
         },
+        'pillClicked:': {
+            types: ['void', ['id']],
+            implementation: function () {
+                if (!pillData) return;
+                sendTrayAction('print:' + pillData.printer);
+                pillDismissed = pillData.id;
+                hidePill();
+            },
+        },
+        'pillClosed:': {
+            types: ['void', ['id']],
+            implementation: function () {
+                if (pillData) pillDismissed = pillData.id;
+                hidePill();
+            },
+        },
         'trayClicked:': {
             types: ['void', ['id']],
             implementation: function (sender) {
@@ -979,6 +996,159 @@ function trayImage(state, frame) {
     return img;
 }
 
+// --- Avance de las impresiones: ícono con anillo y aviso en forma de píldora ---
+function toneColor(tone) {
+    if (tone === 'orange') return $.NSColor.systemOrangeColor;
+    if (tone === 'red') return $.NSColor.systemRedColor;
+    if (tone === 'green') return $.NSColor.systemGreenColor;
+    if (tone === 'blue') return $.NSColor.systemBlueColor;
+    return $.NSColor.systemYellowColor;
+}
+
+/** SF Symbol pintado de un color, centrado en un cuadrado de lado size en (x, y). */
+function drawSymbol(name, color, x, y, size) {
+    const sym = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(name), $());
+    if (!sym || sym.isNil()) return;
+    const real = sym.size;
+    const k = size / Math.max(real.width, real.height);
+    const w = real.width * k, h = real.height * k;
+    const tinted = $.NSImage.alloc.initWithSize($.NSMakeSize(w, h));
+    const box = $.NSMakeRect(0, 0, w, h);
+    tinted.lockFocus;
+    sym.drawInRectFromRectOperationFraction(box, $.NSZeroRect, $.NSCompositingOperationSourceOver, 1.0);
+    color.set;
+    $.NSRectFillUsingOperation(box, $.NSCompositingOperationSourceAtop);
+    tinted.unlockFocus;
+    tinted.drawInRectFromRectOperationFraction($.NSMakeRect(x + (size - w) / 2, y + (size - h) / 2, w, h), $.NSZeroRect, $.NSCompositingOperationSourceOver, 1.0);
+}
+
+function drawRing(cx, cy, radius, width, pct, color, track) {
+    const base = $.NSBezierPath.bezierPathWithOvalInRect($.NSMakeRect(cx - radius, cy - radius, radius * 2, radius * 2));
+    base.lineWidth = width;
+    track.setStroke;
+    base.stroke;
+    if (pct <= 0) return;
+    const arc = $.NSBezierPath.bezierPath;
+    arc.appendBezierPathWithArcWithCenterRadiusStartAngleEndAngleClockwise($.NSMakePoint(cx, cy), radius, 90, 90 - 3.6 * Math.min(pct, 99.9), true);
+    arc.lineWidth = width;
+    arc.lineCapStyle = $.NSLineCapStyleRound;
+    color.setStroke;
+    arc.stroke;
+}
+
+const liveCache = {};
+function liveImage(live, dark) {
+    const key = live.symbol + '|' + live.tone + '|' + live.pct + '|' + dark;
+    if (liveCache[key]) return liveCache[key];
+    const ink = dark ? $.NSColor.whiteColor : $.NSColor.blackColor;
+    const color = toneColor(live.tone);
+    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(46, 20));
+    img.lockFocus;
+    const pill = $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0.5, 0.5, 45, 19), 9.5, 9.5);
+    color.colorWithAlphaComponent(0.15).setFill;
+    pill.fill;
+    color.setStroke;
+    pill.lineWidth = 1;
+    pill.stroke;
+    drawSymbol(live.symbol, ink, 7, 3.5, 13);
+    drawRing(33, 10, 6, 2.4, live.pct, color, ink.colorWithAlphaComponent(0.22));
+    img.unlockFocus;
+    img.template = false;
+    liveCache[key] = img;
+    return img;
+}
+
+const PW = 340, PH = 64;
+const pillPanel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, PW, PH), $.NSWindowStyleMaskBorderless | $.NSWindowStyleMaskNonactivatingPanel, $.NSBackingStoreBuffered, false);
+pillPanel.level = $.NSStatusWindowLevel;
+pillPanel.opaque = false;
+pillPanel.backgroundColor = $.NSColor.clearColor;
+pillPanel.hasShadow = true;
+pillPanel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $.NSWindowCollectionBehaviorStationary;
+const pillBg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, PW, PH));
+pillBg.material = $.NSVisualEffectMaterialPopover;
+pillBg.state = $.NSVisualEffectStateActive;
+pillBg.wantsLayer = true;
+pillBg.layer.cornerRadius = PH / 2;
+pillBg.layer.masksToBounds = true;
+pillPanel.contentView = pillBg;
+function pillText(x, y, w, h, font, color) {
+    const l = $.NSTextField.labelWithString($(''));
+    l.frame = $.NSMakeRect(x, y, w, h);
+    l.font = font;
+    l.textColor = color;
+    l.lineBreakMode = $.NSLineBreakByTruncatingTail;
+    pillBg.addSubview(l);
+    return l;
+}
+const pillThumb = $.NSImageView.alloc.initWithFrame($.NSMakeRect(14, 14, 36, 36));
+pillBg.addSubview(pillThumb);
+const pillTitle = pillText(60, 33, PW - 130, 17, $.NSFont.boldSystemFontOfSize(13), $.NSColor.labelColor);
+const pillSub = pillText(60, 15, PW - 130, 16, $.NSFont.systemFontOfSize(12), $.NSColor.secondaryLabelColor);
+const pillRing = $.NSImageView.alloc.initWithFrame($.NSMakeRect(PW - 56, 10, 44, 44));
+pillBg.addSubview(pillRing);
+const pillPct = pillText(PW - 56, 25, 44, 14, $.NSFont.boldSystemFontOfSize(11), $.NSColor.labelColor);
+pillPct.alignment = $.NSTextAlignmentCenter;
+function pillButton(frame, title, action) {
+    const b = $.NSButton.alloc.initWithFrame(frame);
+    b.bordered = false;
+    b.title = $(title);
+    b.target = ticker;
+    b.action = action;
+    pillBg.addSubview(b);
+    return b;
+}
+pillButton($.NSMakeRect(0, 0, PW, PH), '', 'pillClicked:');
+const pillClose = pillButton($.NSMakeRect(2, PH - 24, 18, 18), '✕', 'pillClosed:');
+pillClose.font = $.NSFont.systemFontOfSize(10);
+pillClose.contentTintColor = $.NSColor.secondaryLabelColor;
+
+let pillData = null;
+let pillKey = '';
+let pillDismissed = '';
+let pillVisible = false;
+
+function hidePill() {
+    if (pillVisible) { pillPanel.orderOut(null); pillVisible = false; }
+}
+
+function updatePill(p) {
+    if (!p || p.id === pillDismissed || (p.until !== null && Date.now() >= p.until)) {
+        hidePill();
+        return;
+    }
+    pillData = p;
+    const vf = $.NSScreen.screens.objectAtIndex(0).visibleFrame;
+    // Debajo de la ventanita de siempre si está abierta, para no taparse.
+    const top = vf.origin.y + vf.size.height - 10 - (visible ? curH + 12 : 0);
+    pillPanel.setFrameDisplay($.NSMakeRect(vf.origin.x + vf.size.width - PW - 14, top - PH, PW, PH), true);
+    if (p.id !== pillKey) {
+        pillKey = p.id;
+        pillTitle.stringValue = $(p.title);
+        pillSub.stringValue = $(p.sub);
+        const color = toneColor(p.tone);
+        const thumb = $.NSImage.alloc.initWithSize($.NSMakeSize(36, 36));
+        thumb.lockFocus;
+        color.colorWithAlphaComponent(0.16).setFill;
+        $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0, 0, 36, 36), 9, 9).fill;
+        drawSymbol('printer.fill', color, 8, 8, 20);
+        thumb.unlockFocus;
+        pillThumb.image = thumb;
+        const ring = $.NSImage.alloc.initWithSize($.NSMakeSize(44, 44));
+        ring.lockFocus;
+        drawRing(22, 22, 19, 4, p.pct, color, $.NSColor.systemGrayColor.colorWithAlphaComponent(0.3));
+        if (p.icon) drawSymbol(p.icon, color, 12, 12, 20);
+        ring.unlockFocus;
+        pillRing.image = ring;
+        pillPct.stringValue = $(p.icon ? '' : p.pct + '%');
+        pillClose.hidden = p.until !== null;
+    }
+    if (!pillVisible) {
+        pillPanel.orderFrontRegardless;
+        pillVisible = true;
+    }
+}
+
 function updateTray(t, alive) {
     if (!alive) {
         if (statusItem) {
@@ -992,15 +1162,19 @@ function updateTray(t, alive) {
     }
     if (!statusItem) statusItem = $.NSStatusBar.systemStatusBar.statusItemWithLength($.NSVariableStatusItemLength);
     const state = t.icon || 'idle';
-    spin = state === 'busy' ? (spin + 1) % 8 : 0;
-    const iconKey = state + '|' + spin;
+    // Con algo en curso (impresión o subida) el ícono es la píldora con el anillo; un problema
+    // del agente (sin sesión, etc.) manda sobre eso.
+    const live = state !== 'error' && t.live ? t.live : null;
+    spin = state === 'busy' && !live ? (spin + 1) % 8 : 0;
+    const dark = !!live && String(ObjC.unwrap(statusItem.button.effectiveAppearance.name)).indexOf('Dark') !== -1;
+    const iconKey = live ? [live.symbol, live.tone, live.pct, dark].join('|') : state + '|' + spin;
     if (iconKey !== trayIconState) {
-        statusItem.button.image = trayImage(state, spin);
+        statusItem.button.image = live ? liveImage(live, dark) : trayImage(state, spin);
         statusItem.button.imagePosition = $.NSImageLeft;
         trayIconState = iconKey;
     }
     // Notificaciones sin leer: el número al lado del ícono (como hacen otras apps de la barra).
-    const badge = t.badge > 0 ? (t.badge > 99 ? '99+' : String(t.badge)) : '';
+    const badge = live ? live.label : t.badge > 0 ? (t.badge > 99 ? '99+' : String(t.badge)) : '';
     if (badge !== trayBadge) {
         statusItem.button.title = $(badge ? ' ' + badge : '');
         trayBadge = badge;
@@ -1094,6 +1268,7 @@ function tick() {
     // Un error armando el menú no puede tirar abajo el auxiliar (se iría el ícono y la ventanita).
     try {
         updateTray(t, trayAlive);
+        updatePill(trayAlive ? t.pill : null);
     } catch (e) {
         console.log('Tray error: ' + e);
     }

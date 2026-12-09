@@ -14,6 +14,7 @@ import { RESPONSES_DIR, showNative } from './native-notify.js';
 import { hideProgress, onKindClosed, showMessage, showProgress, startTray, stopTray, updateTray } from './progress-ui.js';
 import { CHANNELS, readPrefs, updateChannel, writePrefs } from './prefs.js';
 import { Bridge } from './bridge/bridge.js';
+import { PrintStatus } from './print-status.js';
 import { isInstalledLinux, refreshUnit, runningUnderSystemd, LINUX_LOG } from './systemd.js';
 import { DEMO_ENABLED, runDemo } from './demo.js';
 import { login, logout } from './login.js';
@@ -249,6 +250,7 @@ class Agent {
             this.driveSyncPopup = false;
         });
         this.bridge = new Bridge(() => this.api); // puente con las impresoras de la LAN (si la web lo prende)
+        this.printStatus = new PrintStatus(); // anillo y píldora del ícono (GET /commands)
         this.driveSyncRev = null; // revisión de las sincronizaciones que informa GET /commands
         this.driveSync = new DriveSyncRunner({
             api: () => this.api,
@@ -268,6 +270,7 @@ class Agent {
                 if (Date.now() - (this.driveTickAt ?? 0) < 500) return;
                 this.driveTickAt = Date.now();
                 this.showDriveProgress();
+                this.refreshTray();
             },
             done: (result) => this.showDriveSummary(result),
         });
@@ -453,13 +456,21 @@ class Agent {
             let driveSync;
             let bridge;
             let updateCommand;
+            let prints;
             try {
-                ({ data: { pick_folder: pick, demo, counts, autostart, send_log: sendLog, alerts, drive_sync: driveSync, bridge, update: updateCommand } } = await this.api.get('/commands'));
+                ({ data: { pick_folder: pick, demo, counts, autostart, send_log: sendLog, alerts, drive_sync: driveSync, bridge, update: updateCommand, prints } } = await this.api.get('/commands'));
             } catch (err) {
                 if (err instanceof ApiError && err.status === 402) this.blockForSubscription(err);
+                this.printStatus.clear();
+                this.refreshTray();
                 continue; // Red caída: lo reintenta en el próximo sondeo.
             }
             await this.bridge.sync(bridge);
+            if (!BRIDGE_ONLY) {
+                const before = JSON.stringify(this.printState());
+                this.printStatus.update(prints);
+                if (JSON.stringify(this.printState()) !== before) this.refreshTray();
+            }
             this.handleUpdateCommand(updateCommand);
             // Contenedor del puente: sólo puente (y actualizar/ver log). Nada de carpetas, avisos de escritorio ni selector.
             if (BRIDGE_ONLY) {
@@ -738,6 +749,21 @@ class Agent {
 
     // --- Ícono en la barra de menú / bandeja ---------------------------------------------
 
+    /** Anillo, píldora y bloque del menú. Sin impresiones, el anillo muestra la subida a Drive. */
+    printState() {
+        if (this.blocked) return { live: null, pill: null, prints: [] };
+        let live = this.printStatus.live();
+        if (!live && this.driveSyncText) {
+            const all = Object.values(this.driveSync.progress()).filter((p) => p.pct !== null);
+            if (all.length > 0) {
+                const pct = Math.floor(all.reduce((n, p) => n + p.pct, 0) / all.length);
+                live = { symbol: 'icloud.and.arrow.up', tone: 'blue', pct, label: `${pct}%` };
+            }
+        }
+
+        return { live, pill: this.printStatus.pill(), prints: this.printStatus.menu() };
+    }
+
     /** Estado completo del ícono (lo que lee el auxiliar): tooltip, ícono, número y menú. */
     trayState() {
         return {
@@ -746,6 +772,8 @@ class Agent {
             badge: this.blocked === 'auth' ? 0 : this.counts?.notifications ?? 0,
             default: this.blocked === 'auth' ? 'login' : 'open_inbox',
             menu: this.trayMenu(),
+            live: this.printState().live,
+            pill: this.printState().pill,
         };
     }
 
@@ -804,6 +832,7 @@ class Agent {
             // La actualización, arriba y a la vista sólo cuando hay una.
             ...(hasUpdate ? [{ id: 'update', label: updateLabel, icon: 'update', disabled: this.updating }] : []),
             SEP,
+            ...(this.printStatus.menu().length > 0 ? [...this.printStatus.menu(), SEP] : []),
             // Pausa global: frena la importación de modelos y la sincronización con Drive.
             { id: 'toggle_pause', label: this.paused ? t('tray.resume_all') : t('tray.pause_all'), icon: this.paused ? 'resume' : 'pause' },
             { id: 'open_notifications', label: `${t('tray.notifications')}${unread ? ` (${unread})` : ''}`, icon: 'notifications' },
@@ -1089,6 +1118,9 @@ class Agent {
             default:
                 if (action.startsWith('channel:')) {
                     this.changeChannel(action.slice(8));
+                } else if (action.startsWith('print:')) {
+                    const url = this.printStatus.url(action.slice(6));
+                    openUrl(url && new URL(url).origin === new URL(base).origin ? url : `${base}/monitor`);
                 } else if (action.startsWith('recent:')) {
                     const url = this.recent[Number(action.slice(7))]?.url;
                     if (url) openUrl(url);
