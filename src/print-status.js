@@ -11,6 +11,8 @@ const START_MS = 4_000;
 const DONE_MS = 10_000;
 /** El anillo verde queda este tiempo después de terminar. */
 const DONE_RING_MS = 60_000;
+/** Tarjetas que entran en el popup; el resto va en «y N más». */
+const MAX_POPUP = 6;
 
 const TONES = { running: 'yellow', paused: 'orange', error: 'red', done: 'green' };
 const ICONS = { paused: 'pause.fill', error: 'exclamationmark', done: 'checkmark' };
@@ -107,12 +109,64 @@ export class PrintStatus {
             ?? [...active].sort((a, b) => (a.remaining_minutes ?? Infinity) - (b.remaining_minutes ?? Infinity))[0]
             ?? this.prints.find((p) => p.doneAt !== null && now - p.doneAt < DONE_RING_MS);
         if (!pick) return null;
+        // Con varias en curso el anillo es el avance de todas juntas (ver overall) y el número
+        // al lado, cuántas son; con una sola, su propio avance.
+        const pct = active.length > 1 ? PrintStatus.overall(active) : pick.percent;
 
         return {
             symbol: 'printer.fill',
             tone: TONES[pick.status],
-            pct: pick.percent,
-            label: active.length > 1 ? String(active.length) : pick.status === 'done' ? '' : `${pick.percent}%`,
+            pct,
+            label: active.length > 1 ? `${active.length} · ${pct}%` : pick.status === 'done' ? '' : `${pick.percent}%`,
+        };
+    }
+
+    /**
+     * Avance de varias impresiones juntas: lo hecho sobre lo total, ponderado por duración (una de
+     * 10 h recién empezada pesa más que una de 20 min casi lista). La duración de cada una sale de
+     * `percent` y `remaining_minutes`; si a alguna le falta el tiempo, se le da la duración
+     * promedio de las demás (o todas pesan igual si a ninguna le llega).
+     */
+    static overall(prints) {
+        if (prints.length === 0) return 0;
+        const totals = prints.map((p) => {
+            const rest = p.remaining_minutes;
+            if (!(rest > 0) || p.percent >= 100) return null;
+
+            return rest / (1 - p.percent / 100);
+        });
+        const known = totals.filter((n) => n !== null);
+        const fallback = known.length > 0 ? known.reduce((a, b) => a + b, 0) / known.length : 1;
+        let done = 0;
+        let sum = 0;
+        prints.forEach((p, i) => {
+            const total = totals[i] ?? fallback;
+            done += total * (p.percent / 100);
+            sum += total;
+        });
+
+        return Math.max(0, Math.min(100, Math.round((done / sum) * 100)));
+    }
+
+    /**
+     * Contenido del popup del click izquierdo sobre el ícono: el avance total y una tarjeta por
+     * impresión en curso (siempre hay popup: sin impresiones muestra el aviso de vacío).
+     */
+    popup() {
+        const active = this.prints.filter((p) => ACTIVE.includes(p.status));
+        const sorted = [...active].sort((a, b) => (a.remaining_minutes ?? Infinity) - (b.remaining_minutes ?? Infinity));
+        const worst = active.find((p) => p.status === 'error') ?? active.find((p) => p.status === 'paused') ?? active[0];
+
+        return {
+            title: active.length > 0 ? t('print.menu_title') : t('print.none'),
+            sub: active.length > 1 ? t('print.total', { count: active.length, pct: PrintStatus.overall(active) }) : active.length === 1 ? subtitle(active[0]) : t('print.none_hint'),
+            pct: active.length > 0 ? PrintStatus.overall(active) : 0,
+            tone: worst ? TONES[worst.status] : 'gray',
+            items: sorted.slice(0, MAX_POPUP).map((p) => ({ id: p.id, title: p.title, sub: subtitle(p), pct: p.percent, tone: TONES[p.status], icon: ICONS[p.status] ?? null })),
+            more: Math.max(0, sorted.length - MAX_POPUP),
+            moreLabel: sorted.length > MAX_POPUP ? t('print.more', { count: sorted.length - MAX_POPUP }) : '',
+            monitor: t('print.open_monitor'),
+            settings: t('tray.settings'),
         };
     }
 

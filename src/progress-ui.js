@@ -853,6 +853,37 @@ ObjC.registerSubclass({
                 hidePill();
             },
         },
+        // Click en el ícono: el derecho abre el menú de siempre, el izquierdo el popup con las impresiones.
+        'trayButton:': {
+            types: ['void', ['id']],
+            implementation: function () {
+                const ev = $.NSApp.currentEvent;
+                const right = !!ev && (Number(ev.type) === 4 || (Number(ev.modifierFlags) & 262144) !== 0);
+                if (right) showTrayMenu();
+                else togglePopup();
+            },
+        },
+        'popupRow:': {
+            types: ['void', ['id']],
+            implementation: function (sender) {
+                const it = popupData && popupData.items[sender.tag];
+                hidePopup();
+                if (it) sendTrayAction('print:' + it.id);
+            },
+        },
+        'popupMonitor:': { types: ['void', ['id']], implementation: function () { hidePopup(); sendTrayAction('monitor'); } },
+        'popupSettings:': { types: ['void', ['id']], implementation: function () { hidePopup(); sendTrayAction('settings'); } },
+        // Mientras el popup está abierto: un click fuera de él (y fuera del ícono) lo cierra.
+        'popupWatch:': {
+            types: ['void', ['id']],
+            implementation: function () {
+                if (!popupVisible) return;
+                if (Number($.NSEvent.pressedMouseButtons) === 0) return;
+                const m = $.NSEvent.mouseLocation;
+                const within = (f) => m.x >= f.origin.x && m.x <= f.origin.x + f.size.width && m.y >= f.origin.y && m.y <= f.origin.y + f.size.height;
+                if (!within(popupPanel.frame) && !(statusItem && within(statusItem.button.window.frame))) hidePopup();
+            },
+        },
         'trayClicked:': {
             types: ['void', ['id']],
             implementation: function (sender) {
@@ -1002,6 +1033,7 @@ function toneColor(tone) {
     if (tone === 'red') return $.NSColor.systemRedColor;
     if (tone === 'green') return $.NSColor.systemGreenColor;
     if (tone === 'blue') return $.NSColor.systemBlueColor;
+    if (tone === 'gray') return $.NSColor.systemGrayColor;
     return $.NSColor.systemYellowColor;
 }
 
@@ -1149,18 +1181,165 @@ function updatePill(p) {
     }
 }
 
+// --- Popup del click izquierdo sobre el ícono: avance total y una tarjeta por impresión ---
+const UW = 320, HEAD = 64, ROWH = 48, FOOT = 52;
+const popupPanel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, UW, 200), $.NSWindowStyleMaskBorderless | $.NSWindowStyleMaskNonactivatingPanel, $.NSBackingStoreBuffered, false);
+popupPanel.level = $.NSPopUpMenuWindowLevel;
+popupPanel.opaque = false;
+popupPanel.backgroundColor = $.NSColor.clearColor;
+popupPanel.hasShadow = true;
+popupPanel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $.NSWindowCollectionBehaviorStationary;
+const popupBg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, UW, 200));
+popupBg.material = $.NSVisualEffectMaterialPopover;
+popupBg.state = $.NSVisualEffectStateActive;
+popupBg.wantsLayer = true;
+popupBg.layer.cornerRadius = 14;
+popupBg.layer.masksToBounds = true;
+popupPanel.contentView = popupBg;
+
+let popupData = null; // lo último que mandó el agente
+let popupKey = ''; // lo que está dibujado
+let popupVisible = false;
+let popupTimer = null;
+let trayMenu = null;
+
+function popupLabel(x, y, w, h, text, font, color, center) {
+    const l = $.NSTextField.labelWithString($(text));
+    l.frame = $.NSMakeRect(x, y, w, h);
+    l.font = font;
+    l.textColor = color;
+    l.lineBreakMode = $.NSLineBreakByTruncatingTail;
+    if (center) l.alignment = $.NSTextAlignmentCenter;
+    popupBg.addSubview(l);
+    return l;
+}
+
+function popupRing(x, y, size, pct, tone, icon) {
+    const color = toneColor(tone);
+    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(size, size));
+    img.lockFocus;
+    drawRing(size / 2, size / 2, size / 2 - 3, 3.5, pct, color, $.NSColor.systemGrayColor.colorWithAlphaComponent(0.3));
+    if (icon) drawSymbol(icon, color, size / 2 - 7, size / 2 - 7, 14);
+    img.unlockFocus;
+    const v = $.NSImageView.alloc.initWithFrame($.NSMakeRect(x, y, size, size));
+    v.image = img;
+    popupBg.addSubview(v);
+    if (!icon) popupLabel(x, y + size / 2 - 7, size, 14, pct + '%', $.NSFont.boldSystemFontOfSize(size > 40 ? 11 : 9), $.NSColor.labelColor, true);
+}
+
+function popupButton(x, y, w, title, symbol, action) {
+    const b = $.NSButton.alloc.initWithFrame($.NSMakeRect(x, y, w, 28));
+    b.bezelStyle = 1;
+    b.title = $(title);
+    const img = menuIcon(symbol);
+    if (img) { b.image = img; b.imagePosition = 2; }
+    b.target = ticker;
+    b.action = action;
+    popupBg.addSubview(b);
+}
+
+function renderPopup(p) {
+    const old = [];
+    const n = popupBg.subviews.count;
+    for (let i = 0; i < n; i++) old.push(popupBg.subviews.objectAtIndex(i));
+    old.forEach((v) => v.removeFromSuperview);
+    const rows = p.items.length;
+    const H = HEAD + rows * ROWH + (p.moreLabel ? 20 : 0) + (rows ? 8 : 0) + FOOT;
+    const textW = UW - 68 - 14;
+
+    popupRing(14, H - 10 - 44, 44, p.pct, p.tone, rows === 0 ? 'printer.fill' : null);
+    popupLabel(68, H - 28, textW, 17, p.title, $.NSFont.boldSystemFontOfSize(13), $.NSColor.labelColor);
+    popupLabel(68, H - 46, textW, 16, p.sub, $.NSFont.systemFontOfSize(12), $.NSColor.secondaryLabelColor);
+
+    p.items.forEach((it, i) => {
+        const top = H - HEAD - i * ROWH;
+        popupRing(14, top - 41, 34, it.pct, it.tone, it.icon);
+        popupLabel(58, top - 22, UW - 72, 16, it.title, $.NSFont.boldSystemFontOfSize(12), $.NSColor.labelColor);
+        popupLabel(58, top - 39, UW - 72, 15, it.sub, $.NSFont.systemFontOfSize(11), $.NSColor.secondaryLabelColor);
+        const hit = $.NSButton.alloc.initWithFrame($.NSMakeRect(0, top - ROWH, UW, ROWH));
+        hit.bordered = false;
+        hit.title = $('');
+        hit.tag = i;
+        hit.target = ticker;
+        hit.action = 'popupRow:';
+        popupBg.addSubview(hit);
+    });
+    if (p.moreLabel) popupLabel(58, FOOT + 2, UW - 72, 16, p.moreLabel, $.NSFont.systemFontOfSize(11), $.NSColor.secondaryLabelColor);
+
+    const line = $.NSView.alloc.initWithFrame($.NSMakeRect(14, FOOT - 2, UW - 28, 1));
+    line.wantsLayer = true;
+    line.layer.backgroundColor = $.NSColor.separatorColor.CGColor;
+    popupBg.addSubview(line);
+    popupButton(14, 12, 140, p.monitor, 'printer', 'popupMonitor:');
+    popupButton(UW - 14 - 110, 12, 110, p.settings, 'gearshape', 'popupSettings:');
+
+    popupBg.frame = $.NSMakeRect(0, 0, UW, H);
+    return H;
+}
+
+function placePopup(h) {
+    const win = statusItem.button.window;
+    const f = win.frame;
+    const scr = (win.screen && !win.screen.isNil() ? win.screen : $.NSScreen.screens.objectAtIndex(0)).visibleFrame;
+    const x = Math.max(scr.origin.x + 8, Math.min(f.origin.x + f.size.width / 2 - UW / 2, scr.origin.x + scr.size.width - UW - 8));
+    popupPanel.setFrameDisplay($.NSMakeRect(x, f.origin.y - h - 6, UW, h), true);
+}
+
+function showPopup() {
+    if (!popupData || !statusItem) return;
+    const key = JSON.stringify(popupData);
+    const h = key === popupKey ? popupBg.frame.size.height : renderPopup(popupData);
+    popupKey = key;
+    placePopup(h);
+    popupPanel.orderFrontRegardless;
+    popupVisible = true;
+    if (!popupTimer) popupTimer = $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(0.05, ticker, 'popupWatch:', $(), true);
+}
+
+function hidePopup() {
+    if (popupVisible) { popupPanel.orderOut(null); popupVisible = false; }
+    if (popupTimer) { popupTimer.invalidate; popupTimer = null; }
+}
+
+function togglePopup() {
+    if (popupVisible) hidePopup();
+    else showPopup();
+}
+
+/** Click derecho: el menú de siempre. Se engancha sólo un instante para no robarle el click izquierdo al popup. */
+function showTrayMenu() {
+    hidePopup();
+    if (!trayMenu || !statusItem) return;
+    statusItem.menu = trayMenu;
+    statusItem.button.performClick($());
+    statusItem.menu = $();
+}
+
 function updateTray(t, alive) {
     if (!alive) {
         if (statusItem) {
             $.NSStatusBar.systemStatusBar.removeStatusItem(statusItem);
             statusItem = null;
+            hidePopup();
+            trayMenu = null;
             trayKey = '';
             trayIconState = '';
             trayBadge = null;
         }
         return;
     }
-    if (!statusItem) statusItem = $.NSStatusBar.systemStatusBar.statusItemWithLength($.NSVariableStatusItemLength);
+    if (!statusItem) {
+        statusItem = $.NSStatusBar.systemStatusBar.statusItemWithLength($.NSVariableStatusItemLength);
+        // Sin menú pegado: el click izquierdo abre el popup y el derecho el menú (trayButton:).
+        statusItem.button.target = ticker;
+        statusItem.button.action = 'trayButton:';
+        statusItem.button.sendActionOn(20); // soltar el click izquierdo (4) o el derecho (16)
+    }
+    popupData = t.popup || null;
+    if (popupVisible) {
+        if (popupData) showPopup();
+        else hidePopup();
+    }
     const state = t.icon || 'idle';
     // Con algo en curso (impresión o subida) el ícono es la píldora con el anillo; un problema
     // del agente (sin sesión, etc.) manda sobre eso.
@@ -1187,7 +1366,7 @@ function updateTray(t, alive) {
     const menu = $.NSMenu.alloc.init;
     menu.autoenablesItems = false;
     addTrayItems(menu, t.menu || []);
-    statusItem.menu = menu;
+    trayMenu = menu;
 }
 
 /**

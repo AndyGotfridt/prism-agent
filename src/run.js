@@ -774,6 +774,7 @@ class Agent {
             menu: this.trayMenu(),
             live: this.printState().live,
             pill: this.printState().pill,
+            popup: this.blocked ? null : this.printStatus.popup(), // click izquierdo sobre el ícono (macOS)
         };
     }
 
@@ -1081,6 +1082,9 @@ class Agent {
                 break;
             case 'settings':
                 this.openConfig('home');
+                break;
+            case 'monitor':
+                openUrl(`${base}/monitor`);
                 break;
             case 'update':
                 this.updateFromTray();
