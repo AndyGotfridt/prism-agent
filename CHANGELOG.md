@@ -14,6 +14,12 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.39 (beta) — 2026-12-12
+
+- Barra de menú de macOS: el ícono muestra el avance de las impresiones en un anillo (con el número de impresiones en curso cuando hay varias), un aviso flotante en forma de píldora al empezar, terminar, pausar o fallar (sólo para lo suscripto en la web), y el bloque «Imprimiendo ahora» en el menú.
+- Con varias impresiones, el porcentaje es el total de todas juntas, ponderado por duración (lo hecho sobre lo total, con la duración sacada de `percent` y `remaining_minutes`; sin tiempo restante pesa como el promedio de las demás).
+- Click izquierdo en el ícono (macOS): popup con el avance total y una tarjeta por impresión (hasta 6), con acceso al Monitor y a Ajustes; se cierra al hacer click afuera. Click derecho o Ctrl+click: el menú de siempre. Windows y Linux siguen con el menú. Sin probar en pantalla al publicar: revisar posición del popup, cierre al click afuera y el menú con click derecho.
+
 ## 1.1.38 (beta) — 2026-12-08
 
 - Avisos de macOS: los que piden respuesta (apagar la impresora, aprobar) no mostraban los botones a la vista. Desde el identificador nuevo de la 1.1.36, macOS registró la app con estilo «Tira», que los esconde bajo «Opciones». El ayudante declara estilo «Alertas» por defecto, y si igual está en «Tira» agrega un subtítulo que dice dónde responder. El log anota con qué estilo salió cada aviso. macOS no cambia el estilo de una app ya registrada: se cambia en Ajustes del Sistema, Notificaciones, HexPrint Agent.
