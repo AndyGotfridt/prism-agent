@@ -11,7 +11,7 @@ import { LOG_MAX_BYTES, log, ownLogFile, rotateLog, warn } from './log.js';
 import { readLogTail } from './log-tail.js';
 import { notify, openUrl } from './notify.js';
 import { RESPONSES_DIR, showNative } from './native-notify.js';
-import { hideProgress, onKindClosed, showMessage, showProgress, startTray, stopTray, updateTray } from './progress-ui.js';
+import { hideProgress, onKindClosed, popupAlive, showMessage, showProgress, startTray, stopTray, updateTray } from './progress-ui.js';
 import { CHANNELS, readPrefs, updateChannel, writePrefs } from './prefs.js';
 import { Bridge } from './bridge/bridge.js';
 import { PrintStatus } from './print-status.js';
@@ -1348,7 +1348,11 @@ class Agent {
                 const image = alert.image ? await this.downloadAlertImage(alert) : null;
                 log(`Desktop alert #${alert.id}${image ? ' (with photo)' : ''}`);
                 const actions = this.alertActions(alert);
-                const native = await showNative({
+                // En macOS, un aviso que sólo abre una pantalla (terminó, falló, se canceló) sale en la ventanita del agente, con
+                // la foto grande, igual que el avance. Los que piden responder (aprobar, rechazar, apagar) siguen en el centro
+                // de notificaciones, que tiene botones y campo de texto; y si el auxiliar de la bandeja no está vivo, también.
+                const inPopup = process.platform === 'darwin' && popupAlive() && !actions.some((a) => a.kind === 'api');
+                const native = inPopup ? false : await showNative({
                     title: alert.title,
                     text: alert.text ?? '',
                     image,

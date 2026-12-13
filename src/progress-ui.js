@@ -59,6 +59,13 @@ export function useRunningHelper() {
 export const progressSupported = () => platform() === 'win32' || platform() === 'darwin';
 
 /**
+ * ¿El auxiliar de la bandeja está vivo? Si cayó (en alguna Mac macOS lo mata), un aviso por su ventanita no se vería nunca:
+ * quien elige cómo avisar usa esto para volver al centro de notificaciones del sistema. Con el auxiliar de otro proceso
+ * del agente (`useRunningHelper`) no se puede saber, y se asume que está.
+ */
+export const popupAlive = () => progressSupported() && (!spawnHelper || (helper !== null && helper.exitCode === null && !helper.killed));
+
+/**
  * Progreso (o cualquier estado que se reemplaza seguido). Se escribe como mucho cada 150 ms.
  * @param {{ title: string, text?: string, pct?: number|null, bar?: boolean, tone?: string, closeInMs?: number }} state
  *   `pct` null con `bar` = barra indeterminada. `closeInMs` = se oculta sola después.
@@ -379,7 +386,6 @@ function windowsHelperScript() {
     return file;
 }
 
-/** Abre el log del auxiliar para agregar; si creció de más, arranca de cero. */
 /** Las últimas líneas de tray-helper.log en una sola línea (vacío si no hay nada: el auxiliar cayó sin poder escribir). */
 function helperLogTail() {
     try {
@@ -390,6 +396,7 @@ function helperLogTail() {
     }
 }
 
+/** Abre el log del auxiliar para agregar; si creció de más, arranca de cero. */
 function helperLogFd() {
     try {
         ensureDir(STATE_DIR);
@@ -1106,6 +1113,22 @@ function toneColor(tone) {
     return $.NSColor.systemYellowColor;
 }
 
+/**
+ * Color del avance según el porcentaje: una impresión en curso (amarillo) se va poniendo verde a medida que le falta menos
+ * (arranca el cambio a mitad de camino y llega a verde pleno casi al final). El resto de los tonos no cambia.
+ */
+function progressColor(tone, pct) {
+    const base = toneColor(tone);
+    if (tone !== 'yellow' || typeof pct !== 'number') return base;
+    const t = Math.max(0, Math.min(1, (pct - 40) / 55));
+    if (t <= 0) return base;
+    try {
+        return base.blendedColorWithFractionOfColor(t, $.NSColor.systemGreenColor) || base;
+    } catch (e) {
+        return base;
+    }
+}
+
 /** SF Symbol pintado de un color, centrado en un cuadrado de lado size en (x, y). */
 function drawSymbol(name, color, x, y, size) {
     let sym = null;
@@ -1163,7 +1186,7 @@ function inkColor() {
 
 /** Anillo de avance con el porcentaje (o un símbolo) al centro, como imagen lista para un NSImageView. */
 function ringImage(size, pct, tone, icon, symbolSize) {
-    const color = toneColor(tone);
+    const color = progressColor(tone, pct);
     const img = $.NSImage.alloc.initWithSize($.NSMakeSize(size, size));
     img.lockFocus;
     drawRing(size / 2, size / 2, size / 2 - 3, size > 40 ? 4 : 3.5, pct, color, $.NSColor.systemGrayColor.colorWithAlphaComponent(0.3));
@@ -1179,7 +1202,7 @@ function liveImage(live, dark) {
     const key = live.symbol + '|' + live.tone + '|' + live.pct + '|' + dark;
     if (liveCache[key]) return liveCache[key];
     const ink = dark ? $.NSColor.whiteColor : $.NSColor.blackColor;
-    const color = toneColor(live.tone);
+    const color = progressColor(live.tone, live.pct);
     const img = $.NSImage.alloc.initWithSize($.NSMakeSize(46, 20));
     img.lockFocus;
     const pill = $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0.5, 0.5, 45, 19), 9.5, 9.5);
@@ -1265,7 +1288,7 @@ function updatePill(p) {
         pillKey = key;
         pillTitle.stringValue = $(p.title);
         pillSub.stringValue = $(p.sub);
-        const color = toneColor(p.tone);
+        const color = progressColor(p.tone, p.pct);
         const thumb = $.NSImage.alloc.initWithSize($.NSMakeSize(36, 36));
         thumb.lockFocus;
         color.colorWithAlphaComponent(0.16).setFill;
