@@ -14,6 +14,13 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.41 (beta) — 2026-12-12
+
+Diagnóstico de dos fallas que se vieron en otra Mac. Sin cambios de comportamiento.
+
+- Foto de la impresión: si el servidor no la devuelve, el log dice por qué (`Could not download the print photo: HTTP 404 (motivo)`). El servidor responde JSON con `message` (sin permiso, no hay impresión en curso, la impresión no tiene imagen). Requiere el servidor actualizado para ver el motivo; con uno viejo queda el HTTP 404 pelado.
+- Auxiliar de macOS (bandeja): cuando cae, el agente copia al log normal las últimas líneas de `tray-helper.log`, cuántos segundos vivió y el sistema (`darwin` + versión). Y el auxiliar anota `helper started` y `popup: render start/end`, para saber hasta dónde llegó cuando macOS lo mata con SIGKILL (que no deja ningún error).
+
 ## 1.1.40 (beta) — 2026-12-12
 
 Requiere el servidor con `GET /prints/{id}/thumb` (foto de la placa); sin él, las tarjetas quedan con el porcentaje.
