@@ -14,7 +14,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
-## Sin publicar
+## 1.1.40 (beta) — 2026-12-12
 
 Requiere el servidor con `GET /prints/{id}/thumb` (foto de la placa); sin él, las tarjetas quedan con el porcentaje.
 
@@ -25,6 +25,7 @@ Requiere el servidor con `GET /prints/{id}/thumb` (foto de la placa); sin él, l
 - Encabezado según el estado: con todas con problema dice «Impresión con problemas» (antes seguía diciendo «Imprimiendo ahora» con 0 %), con todas pausadas «Impresión pausada»; el anillo muestra el símbolo en vez de un 0 % sin sentido. En la barra de menú, un problema ya no muestra el porcentaje.
 - Subida de archivos (macOS): se muestra como las impresiones. Anillo azul en la barra con el avance, aviso en píldora que se actualiza solo («Subiendo archivo», «Verificando archivo») y tarjeta en el popup. Sigue el aviso final de siempre («Importado correctamente» o el error). Respeta «avisos de escritorio» de Mi perfil. En Windows y Linux queda la ventanita de antes.
 - Arreglo de un cierre del auxiliar de macOS: asignar a una capa el `CGColor` de un color armado a mano (con transparencia) mata el proceso entero con SIGKILL, y con él el ícono de la barra. Los resaltados usan un `NSBox`. Además, cada acción del auxiliar (click en el ícono, en una fila, etc.) va envuelta en un manejo de errores y los errores quedan en `tray-helper.log` (carpeta de estado); si el auxiliar cae, el agente lo anota en su log con el código de salida.
+- Puente: responde el comando `bridge.ping` (chequeo de vida del server; con contestar alcanza).
 - Pendiente de confirmar en la otra Mac donde el ícono desaparecía al hacer click: si era este mismo cierre. Si vuelve a pasar, `tray-helper.log` dice por qué.
 
 ## 1.1.39 (beta) — 2026-12-12
