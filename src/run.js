@@ -1091,6 +1091,9 @@ class Agent {
             case 'settings':
                 this.openConfig('home');
                 break;
+            case 'queue':
+                openUrl(`${base}/print-jobs/queue`);
+                break;
             case 'monitor':
                 openUrl(`${base}/monitor`);
                 break;

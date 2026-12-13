@@ -130,7 +130,7 @@
   "print.more": "and {count} more",
   "print.none": "Nothing printing",
   "print.none_hint": "When a printer starts, you will see it here.",
-  "print.open_monitor": "Open Monitor",
+  "print.open_monitor": "Open queue",
   "print.total": "{count} prints · {pct}% overall",
   "print.menu_title": "Printing now",
   "print.paused": "{printer} · paused",

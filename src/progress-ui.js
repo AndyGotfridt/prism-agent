@@ -949,7 +949,7 @@ ObjC.registerSubclass({
                 if (it) sendTrayAction(it.action);
             }),
         },
-        'popupMonitor:': { types: ['void', ['id']], implementation: safe('popupMonitor', function () { hidePopup(); sendTrayAction('monitor'); }) },
+        'popupMonitor:': { types: ['void', ['id']], implementation: safe('popupMonitor', function () { hidePopup(); sendTrayAction('queue'); }) },
         'popupSettings:': { types: ['void', ['id']], implementation: safe('popupSettings', function () { hidePopup(); sendTrayAction('settings'); }) },
         // Mientras el popup está abierto: un click fuera de él (y fuera del ícono) lo cierra.
         'popupWatch:': {
@@ -1455,7 +1455,7 @@ function renderPopup(p) {
     line.titlePosition = $.NSNoTitle;
     line.fillColor = $.NSColor.separatorColor;
     popupBg.addSubview(line);
-    popupButton(14, 12, 140, p.monitor, 'printer', 'popupMonitor:');
+    popupButton(14, 12, 140, p.monitor, 'list.bullet', 'popupMonitor:');
     popupButton(UW - 14 - 34, 12, 34, p.settings, 'gearshape', 'popupSettings:', true);
 
     popupBg.frame = $.NSMakeRect(0, 0, UW, H);

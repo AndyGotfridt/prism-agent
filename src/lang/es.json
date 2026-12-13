@@ -130,7 +130,7 @@
   "print.more": "y {count} más",
   "print.none": "Sin impresiones en curso",
   "print.none_hint": "Cuando una impresora empiece, la ves acá.",
-  "print.open_monitor": "Ver el Monitor",
+  "print.open_monitor": "Ver cola",
   "print.total": "{count} impresiones · {pct}% en total",
   "print.menu_title": "Imprimiendo ahora",
   "print.paused": "{printer} · pausada",
