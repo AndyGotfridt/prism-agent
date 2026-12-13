@@ -46,6 +46,10 @@ const RECENT_FILE = join(STATE_DIR, 'recent.json');
 const RECENT_MAX = 5;
 const ALERTS_DIR = join(STATE_DIR, 'alerts');
 const ALERT_IMAGES_KEEP = 10;
+const THUMBS_DIR = join(STATE_DIR, 'print-thumbs');
+const THUMBS_KEEP = 24;
+/** En macOS las subidas se muestran como las impresiones (anillo en la barra, aviso en píldora, tarjeta en el popup). */
+const UPLOAD_CARDS = process.platform === 'darwin';
 // Una respuesta a un aviso que no se pudo mandar (sin conexión) se reintenta hasta este tiempo.
 const RESPONSE_MAX_AGE_MS = 10 * 60_000;
 const RECENT_KEYS = { uploading: 'tray.recent_uploading', verifying: 'tray.recent_verifying', ready: 'tray.recent_ready', failed: 'tray.recent_failed', duplicate: 'tray.recent_duplicate', error: 'tray.recent_error' };
@@ -251,6 +255,8 @@ class Agent {
         });
         this.bridge = new Bridge(() => this.api); // puente con las impresoras de la LAN (si la web lo prende)
         this.printStatus = new PrintStatus(); // anillo y píldora del ícono (GET /commands)
+        this.thumbRetry = new Map(); // thumb_key → cuándo volver a intentar bajar una foto que falló
+        this.uploadTrayAt = 0;
         this.driveSyncRev = null; // revisión de las sincronizaciones que informa GET /commands
         this.driveSync = new DriveSyncRunner({
             api: () => this.api,
@@ -469,7 +475,9 @@ class Agent {
             if (!BRIDGE_ONLY) {
                 const before = JSON.stringify(this.printState());
                 this.printStatus.update(prints);
-                if (JSON.stringify(this.printState()) !== before) this.refreshTray();
+                // La foto de la placa para el popup (sólo macOS): se baja una vez por impresión.
+                const thumbs = await this.syncPrintThumbs(prints);
+                if (thumbs || JSON.stringify(this.printState()) !== before) this.refreshTray();
             }
             this.handleUpdateCommand(updateCommand);
             // Contenedor del puente: sólo puente (y actualizar/ver log). Nada de carpetas, avisos de escritorio ni selector.
@@ -1430,6 +1438,55 @@ class Agent {
         if (!native) notify(title, text, tone);
     }
 
+    /**
+     * Baja la foto de lo que se imprime (`thumb` de cada impresión en `prints`) a la carpeta de estado, una vez por
+     * `thumb_key`, para la tarjeta del popup. Si falla, vuelve a intentar a los 5 minutos. true si hay fotos nuevas.
+     */
+    async syncPrintThumbs(prints) {
+        if (process.platform !== 'darwin' || !Array.isArray(prints)) return false;
+        let changed = false;
+        for (const p of prints) {
+            const key = p.thumb_key;
+            if (!p.thumb || typeof key !== 'string' || !/^[a-f0-9]{8,32}$/.test(key) || this.printStatus.thumbs[key]) continue;
+            const file = join(THUMBS_DIR, `${key}.img`);
+            if (existsSync(file)) {
+                this.printStatus.thumbs[key] = file;
+                changed = true;
+                continue;
+            }
+            if ((this.thumbRetry.get(key) ?? 0) > Date.now()) continue;
+            try {
+                const res = await this.api.get(p.thumb, { raw: true });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                ensureDir(THUMBS_DIR);
+                writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+                this.printStatus.thumbs[key] = file;
+                changed = true;
+                this.pruneThumbs();
+            } catch (err) {
+                this.thumbRetry.set(key, Date.now() + 5 * 60_000);
+                warn(`Could not download the print photo: ${err.message}`);
+            }
+        }
+
+        return changed;
+    }
+
+    pruneThumbs() {
+        try {
+            readdirSync(THUMBS_DIR)
+                .map((name) => ({ name, path: join(THUMBS_DIR, name), at: statSync(join(THUMBS_DIR, name)).mtimeMs }))
+                .sort((a, b) => b.at - a.at)
+                .slice(THUMBS_KEEP)
+                .forEach((f) => {
+                    rmSync(f.path, { force: true });
+                    delete this.printStatus.thumbs[f.name.replace(/\.img$/, '')];
+                });
+        } catch {
+            // No pasa nada si quedan fotos de más.
+        }
+    }
+
     /** Baja la foto de un aviso a la carpeta de estado (quedan las últimas). null si no se pudo. */
     async downloadAlertImage(alert) {
         try {
@@ -1606,6 +1663,8 @@ class Agent {
             await this.upload(path, name, cfg);
         } finally {
             this.uploadingName = null;
+            // Si no llegó a «verificando» (falló, ya estaba subido o se bloqueó), la tarjeta se va con la subida.
+            if (UPLOAD_CARDS && this.printStatus.uploads.get(name)?.phase !== 'verify') this.endUploadCard(name);
             this.manual.delete(path);
             if (this.queue.length === 0) this.refreshTray();
         }
@@ -1618,7 +1677,8 @@ class Agent {
         const onProgress = cfg.notify_desktop
             ? ({ phase, sent, total }) => {
                 if (phase === 'hash') {
-                    showProgress({ title: `Preparando…${queued()}`, text: name, pct: null });
+                    if (UPLOAD_CARDS) this.uploadCard(name, { phase: 'hash' }, { force: true });
+                    else showProgress({ title: `Preparando…${queued()}`, text: name, pct: null });
                     this.setTrayStatus(`Preparando ${name}`, 'busy');
                     return;
                 }
@@ -1628,7 +1688,8 @@ class Agent {
                     this.setTrayStatus(`Subiendo ${name} - ${Math.floor(pct / 10) * 10}%`, 'busy');
                 }
                 shown = pct;
-                showProgress({ title: `Subiendo ${Math.floor(pct)}%${queued()}`, text: name, pct });
+                if (UPLOAD_CARDS) this.uploadCard(name, { phase: 'send', pct });
+                else showProgress({ title: `Subiendo ${Math.floor(pct)}%${queued()}`, text: name, pct });
             }
             : undefined;
 
@@ -1679,7 +1740,10 @@ class Agent {
         log(`${name}: uploaded (#${result.item_id})`);
         this.trackRecent(name, { status: 'verifying', url: result.url ?? null });
         // «Subido» + análisis en la ventanita; el aviso llega cuando queda listo para revisar.
-        if (cfg.notify_desktop) showProgress({ title: 'Subido, verificando...', text: name, pct: null }, { force: true });
+        if (cfg.notify_desktop) {
+            if (UPLOAD_CARDS) this.uploadCard(name, { phase: 'verify' }, { force: true });
+            else showProgress({ title: 'Subido, verificando...', text: name, pct: null }, { force: true });
+        }
 
         // Esperar el análisis sin frenar la cola.
         waitForAnalysis(this.api, result.item_id)
@@ -1704,7 +1768,27 @@ class Agent {
             .catch((err) => {
                 warn(`${name}: ${err.message}`);
                 if (!this.busyWithOthers(name)) hideProgress();
-            });
+            })
+            .finally(() => this.endUploadCard(name));
+    }
+
+    /**
+     * Subida de un archivo como las impresiones: el anillo de la barra, el aviso en píldora y la tarjeta del popup. El
+     * porcentaje cambia seguido: se actualiza el ícono como mucho cada 0,7 s.
+     */
+    uploadCard(name, state, { force = false } = {}) {
+        this.printStatus.uploadProgress(name, { ...state, queued: this.queue.length });
+        const now = Date.now();
+        if (!force && now - this.uploadTrayAt < 700) return;
+        this.uploadTrayAt = now;
+        updateTray(this.trayState());
+    }
+
+    /** Termina la tarjeta de una subida (el resultado, bien o mal, ya lo da su aviso). */
+    endUploadCard(name) {
+        if (!UPLOAD_CARDS || !this.printStatus.uploads.has(name)) return;
+        this.printStatus.uploadEnd(name);
+        this.refreshTray();
     }
 
     /** ¿Se está subiendo (o espera en cola) otro archivo que no es `name`? */

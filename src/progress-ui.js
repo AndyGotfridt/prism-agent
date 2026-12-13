@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { platform } from 'node:os';
 import { join } from 'node:path';
 import { ensureDir } from './fs-util.js';
@@ -31,6 +31,8 @@ const STATE = join(STATE_DIR, 'progress.json');
 const RESPONSE = join(STATE_DIR, 'progress-response.json');
 const TRAY = join(STATE_DIR, 'tray.json');
 const TRAY_ACTION = join(STATE_DIR, 'tray-action.json');
+const HELPER_LOG = join(STATE_DIR, 'tray-helper.log');
+const HELPER_LOG_MAX = 200_000;
 const TRAY_HEARTBEAT_MS = 15_000;
 const THROTTLE_MS = 150;
 
@@ -377,12 +379,24 @@ function windowsHelperScript() {
     return file;
 }
 
+/** Abre el log del auxiliar para agregar; si creció de más, arranca de cero. */
+function helperLogFd() {
+    try {
+        ensureDir(STATE_DIR);
+        if (existsSync(HELPER_LOG) && statSync(HELPER_LOG).size > HELPER_LOG_MAX) rmSync(HELPER_LOG, { force: true });
+
+        return openSync(HELPER_LOG, 'a');
+    } catch {
+        return 'ignore';
+    }
+}
+
 function ensureHelper() {
     if (!spawnHelper) return;
     if (helper && helper.exitCode === null && !helper.killed) return;
 
     try {
-        const env = { ...process.env, PA_STATE: STATE, PA_RESPONSE: RESPONSE, PA_TRAY: TRAY, PA_TRAY_ACTION: TRAY_ACTION, PA_ICON: TRAY_ICON_ICO_BASE64, PA_OWNER: String(process.pid) };
+        const env = { ...process.env, PA_STATE: STATE, PA_RESPONSE: RESPONSE, PA_TRAY: TRAY, PA_TRAY_ACTION: TRAY_ACTION, PA_ICON: TRAY_ICON_ICO_BASE64, PA_OWNER: String(process.pid), PA_LOG: HELPER_LOG };
         if (platform() === 'win32') {
             // Por archivo y no con -EncodedCommand: el script en base64 pasa de los 32.767
             // caracteres que admite la línea de comandos de Windows (CreateProcess falla y no
@@ -392,9 +406,14 @@ function ensureHelper() {
                 '-File', windowsHelperScript(),
             ], { env, stdio: 'ignore', windowsHide: false });
         } else {
-            helper = spawn('osascript', ['-l', 'JavaScript', '-e', MAC_SCRIPT], { env, stdio: 'ignore' });
+            // El error con que cae el auxiliar (si cae) queda en tray-helper.log: sin terminal no se vería.
+            helper = spawn('osascript', ['-l', 'JavaScript', '-e', MAC_SCRIPT], { env, stdio: ['ignore', 'ignore', helperLogFd()] });
         }
-        helper.on('exit', () => { helper = null; });
+        helper.on('exit', (code, signal) => {
+            helper = null;
+            if (code !== 0 && code !== null) warn(`Tray helper exited (code ${code}); see ${HELPER_LOG}`);
+            else if (signal) warn(`Tray helper killed (${signal}); see ${HELPER_LOG}`);
+        });
         helper.on('error', (err) => {
             helper = null;
             warn(`Popup error: ${err.message}`);
@@ -752,8 +771,41 @@ const resp = env.objectForKey('PA_RESPONSE').js;
 const trayPath = env.objectForKey('PA_TRAY').js;
 const trayActionPath = env.objectForKey('PA_TRAY_ACTION').js;
 const owner = env.objectForKey('PA_OWNER').js;
+const logPath = env.objectForKey('PA_LOG').js;
 const app = $.NSApplication.sharedApplication;
 app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+
+// Un error de acá adentro no se ve (el auxiliar corre sin terminal): queda en tray-helper.log, junto al estado del agente.
+function logLine(msg) {
+    try {
+        const fm = $.NSFileManager.defaultManager;
+        if (!fm.fileExistsAtPath($(logPath))) $('').writeToFileAtomicallyEncodingError($(logPath), true, $.NSUTF8StringEncoding, null);
+        const fh = $.NSFileHandle.fileHandleForWritingAtPath($(logPath));
+        fh.seekToEndOfFile;
+        fh.writeData($(new Date().toISOString() + ' ' + msg + '\n').dataUsingEncoding($.NSUTF8StringEncoding));
+        fh.closeFile;
+    } catch (e) { /* sin log no pasa nada */ }
+}
+// Cada acción del usuario (click en el ícono, en una fila…) va envuelta: una excepción suelta dentro de un callback de
+// Cocoa tira abajo todo el proceso, y con él el ícono de la barra.
+function safe(name, fn) {
+    return function () {
+        try { return fn.apply(null, arguments); } catch (e) { logLine(name + ': ' + e + (e && e.line ? ' (línea ' + e.line + ')' : '')); }
+    };
+}
+function isDark() {
+    try { return String(ObjC.unwrap(app.effectiveAppearance.name)).indexOf('Dark') !== -1; } catch (e) { return false; }
+}
+/**
+ * Pone un texto en (x, y, w) centrado en vertical dentro de una caja de alto h. El campo se ajusta a su propio alto: si
+ * es más alto que el texto, dónde lo dibuja adentro depende de la versión de macOS y el texto quedaba corrido.
+ */
+function placeLabel(l, x, y, w, h) {
+    l.frame = $.NSMakeRect(x, y, w, h);
+    l.sizeToFit;
+    const fh = l.frame.size.height;
+    l.frame = $.NSMakeRect(x, Math.round(y + (h - fh) / 2), w, fh);
+}
 
 const W = 340, H = 100, M = 14;
 // Con foto (la de la cámara al terminar una impresión) el panel crece IMG_H + IMG_GAP hacia abajo.
@@ -783,15 +835,15 @@ panel.contentView = bg;
 
 function label(y, h, font, color) {
     const l = $.NSTextField.labelWithString($(''));
-    l.frame = $.NSMakeRect(M, y, W - 2 * M, h);
     l.font = font;
     l.textColor = color;
     l.lineBreakMode = $.NSLineBreakByTruncatingMiddle;
+    placeLabel(l, M, y, W - 2 * M, h);
     bg.addSubview(l);
     return l;
 }
 const appL = label(H - 24, 14, $.NSFont.systemFontOfSize(11), $.NSColor.secondaryLabelColor);
-appL.frame = $.NSMakeRect(M, H - 24, W - 2 * M - 22, 14); // lugar para la ✕
+placeLabel(appL, M, H - 24, W - 2 * M - 22, 14); // lugar para la ✕
 const titleL = label(H - 44, 18, $.NSFont.boldSystemFontOfSize(13), $.NSColor.labelColor);
 const textL = label(H - 62, 16, $.NSFont.systemFontOfSize(12), $.NSColor.secondaryLabelColor);
 // Una barra nueva cada vez que cambia entre porcentaje e indeterminada: si se reusa la misma,
@@ -822,11 +874,11 @@ function hide() {
 ObjC.registerSubclass({
     name: 'PrismaPopupTicker',
     methods: {
-        'tick:': { types: ['void', ['id']], implementation: function () { tick(); } },
+        'tick:': { types: ['void', ['id']], implementation: safe('tick', function () { tick(); }) },
         // ✕: cerrarla antes de tiempo (en una pregunta cuenta como «Más tarde»).
         'closeClicked:': {
             types: ['void', ['id']],
-            implementation: function () {
+            implementation: safe('closeClicked', function () {
                 if (prompt && currentCloseAt === null) {
                     $(JSON.stringify({ id: prompt.id, action: 'dismiss' })).writeToFileAtomicallyEncodingError(resp, true, $.NSUTF8StringEncoding, null);
                 } else if (kind && !prompt) {
@@ -835,71 +887,72 @@ ObjC.registerSubclass({
                 }
                 dismissed = shownAt;
                 hide();
-            },
+            }),
         },
         'pillClicked:': {
             types: ['void', ['id']],
-            implementation: function () {
+            implementation: safe('pillClicked', function () {
                 if (!pillData) return;
-                sendTrayAction('print:' + pillData.printer);
+                sendTrayAction(pillData.action || 'print:' + pillData.printer);
                 pillDismissed = pillData.id;
                 hidePill();
-            },
+            }),
         },
         'pillClosed:': {
             types: ['void', ['id']],
-            implementation: function () {
+            implementation: safe('pillClosed', function () {
                 if (pillData) pillDismissed = pillData.id;
                 hidePill();
-            },
+            }),
         },
         // Click en el ícono: el derecho abre el menú de siempre, el izquierdo el popup con las impresiones.
         'trayButton:': {
             types: ['void', ['id']],
-            implementation: function () {
+            implementation: safe('trayButton', function () {
                 const ev = $.NSApp.currentEvent;
                 const right = !!ev && (Number(ev.type) === 4 || (Number(ev.modifierFlags) & 262144) !== 0);
                 if (right) showTrayMenu();
                 else togglePopup();
-            },
+            }),
         },
         'popupRow:': {
             types: ['void', ['id']],
-            implementation: function (sender) {
+            implementation: safe('popupRow', function (sender) {
                 const it = popupData && popupData.items[sender.tag];
                 hidePopup();
-                if (it) sendTrayAction('print:' + it.id);
-            },
+                if (it) sendTrayAction(it.action);
+            }),
         },
-        'popupMonitor:': { types: ['void', ['id']], implementation: function () { hidePopup(); sendTrayAction('monitor'); } },
-        'popupSettings:': { types: ['void', ['id']], implementation: function () { hidePopup(); sendTrayAction('settings'); } },
+        'popupMonitor:': { types: ['void', ['id']], implementation: safe('popupMonitor', function () { hidePopup(); sendTrayAction('monitor'); }) },
+        'popupSettings:': { types: ['void', ['id']], implementation: safe('popupSettings', function () { hidePopup(); sendTrayAction('settings'); }) },
         // Mientras el popup está abierto: un click fuera de él (y fuera del ícono) lo cierra.
         'popupWatch:': {
             types: ['void', ['id']],
-            implementation: function () {
+            implementation: safe('popupWatch', function () {
                 if (!popupVisible) return;
-                if (Number($.NSEvent.pressedMouseButtons) === 0) return;
                 const m = $.NSEvent.mouseLocation;
                 const within = (f) => m.x >= f.origin.x && m.x <= f.origin.x + f.size.width && m.y >= f.origin.y && m.y <= f.origin.y + f.size.height;
+                hoverRow(within(popupPanel.frame) ? m : null);
+                if (Number($.NSEvent.pressedMouseButtons) === 0) return;
                 if (!within(popupPanel.frame) && !(statusItem && within(statusItem.button.window.frame))) hidePopup();
-            },
+            }),
         },
         'trayClicked:': {
             types: ['void', ['id']],
-            implementation: function (sender) {
+            implementation: safe('trayClicked', function (sender) {
                 const id = trayActions[sender.tag];
                 if (id) sendTrayAction(id);
-            },
+            }),
         },
         'clicked:': {
             types: ['void', ['id']],
-            implementation: function (sender) {
+            implementation: safe('clicked', function (sender) {
                 const action = prompt && prompt.actions[sender.tag];
                 if (!action) return;
                 $(JSON.stringify({ id: prompt.id, action: action.id })).writeToFileAtomicallyEncodingError(resp, true, $.NSUTF8StringEncoding, null);
                 dismissed = shownAt;
                 hide();
-            },
+            }),
         },
     },
 });
@@ -939,9 +992,9 @@ function setImage(p) {
     imgV.hidden = !img;
     curH = H + (img ? IMG_H + IMG_GAP : 0);
     bg.frame = $.NSMakeRect(0, 0, W, curH);
-    appL.frame = $.NSMakeRect(M, curH - 24, W - 2 * M - 22, 14);
-    titleL.frame = $.NSMakeRect(M, curH - 44, W - 2 * M, 18);
-    textL.frame = $.NSMakeRect(M, curH - 62, W - 2 * M, 16);
+    placeLabel(appL, M, curH - 24, W - 2 * M - 22, 14);
+    placeLabel(titleL, M, curH - 44, W - 2 * M, 18);
+    placeLabel(textL, M, curH - 62, W - 2 * M, 16);
     closeBtn.frame = $.NSMakeRect(W - 30, curH - 28, 22, 22);
     if (visible) panel.setFrameDisplay(menuBarRect(), true);
 }
@@ -1039,7 +1092,13 @@ function toneColor(tone) {
 
 /** SF Symbol pintado de un color, centrado en un cuadrado de lado size en (x, y). */
 function drawSymbol(name, color, x, y, size) {
-    const sym = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(name), $());
+    let sym = null;
+    try {
+        // macOS 11+: en uno más viejo el método no existe y no hay símbolo que dibujar.
+        sym = $.NSImage.imageWithSystemSymbolNameAccessibilityDescription($(name), $());
+    } catch (e) {
+        return;
+    }
     if (!sym || sym.isNil()) return;
     const real = sym.size;
     const k = size / Math.max(real.width, real.height);
@@ -1068,6 +1127,37 @@ function drawRing(cx, cy, radius, width, pct, color, track) {
     arc.stroke;
 }
 
+/**
+ * Texto centrado en (cx, cy) dentro de una imagen que se está dibujando (entre lockFocus y unlockFocus). Se mide y se
+ * dibuja a mano, en vez de un campo de texto, porque la posición vertical del texto de un NSTextField cambia de una
+ * versión de macOS a otra y el porcentaje quedaba corrido respecto del anillo.
+ */
+function drawCenteredText(text, cx, cy, font, color) {
+    const str = $(text);
+    const attrs = $.NSMutableDictionary.alloc.init;
+    attrs.setObjectForKey(font, $.NSFontAttributeName);
+    attrs.setObjectForKey(color, $.NSForegroundColorAttributeName);
+    const size = str.sizeWithAttributes(attrs);
+    str.drawAtPointWithAttributes($.NSMakePoint(Math.round(cx - size.width / 2), Math.round(cy - size.height / 2)), attrs);
+}
+
+function inkColor() {
+    return isDark() ? $.NSColor.whiteColor : $.NSColor.blackColor;
+}
+
+/** Anillo de avance con el porcentaje (o un símbolo) al centro, como imagen lista para un NSImageView. */
+function ringImage(size, pct, tone, icon, symbolSize) {
+    const color = toneColor(tone);
+    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(size, size));
+    img.lockFocus;
+    drawRing(size / 2, size / 2, size / 2 - 3, size > 40 ? 4 : 3.5, pct, color, $.NSColor.systemGrayColor.colorWithAlphaComponent(0.3));
+    if (icon) drawSymbol(icon, color, size / 2 - symbolSize / 2, size / 2 - symbolSize / 2, symbolSize);
+    else drawCenteredText(pct + '%', size / 2, size / 2, $.NSFont.boldSystemFontOfSize(size > 40 ? 12 : 10), inkColor());
+    img.unlockFocus;
+
+    return img;
+}
+
 const liveCache = {};
 function liveImage(live, dark) {
     const key = live.symbol + '|' + live.tone + '|' + live.pct + '|' + dark;
@@ -1090,7 +1180,7 @@ function liveImage(live, dark) {
     return img;
 }
 
-const PW = 340, PH = 64;
+const PW = 380, PH = 64;
 const pillPanel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, PW, PH), $.NSWindowStyleMaskBorderless | $.NSWindowStyleMaskNonactivatingPanel, $.NSBackingStoreBuffered, false);
 pillPanel.level = $.NSStatusWindowLevel;
 pillPanel.opaque = false;
@@ -1106,10 +1196,10 @@ pillBg.layer.masksToBounds = true;
 pillPanel.contentView = pillBg;
 function pillText(x, y, w, h, font, color) {
     const l = $.NSTextField.labelWithString($(''));
-    l.frame = $.NSMakeRect(x, y, w, h);
     l.font = font;
     l.textColor = color;
     l.lineBreakMode = $.NSLineBreakByTruncatingTail;
+    placeLabel(l, x, y, w, h);
     pillBg.addSubview(l);
     return l;
 }
@@ -1119,8 +1209,6 @@ const pillTitle = pillText(60, 33, PW - 130, 17, $.NSFont.boldSystemFontOfSize(1
 const pillSub = pillText(60, 15, PW - 130, 16, $.NSFont.systemFontOfSize(12), $.NSColor.secondaryLabelColor);
 const pillRing = $.NSImageView.alloc.initWithFrame($.NSMakeRect(PW - 56, 10, 44, 44));
 pillBg.addSubview(pillRing);
-const pillPct = pillText(PW - 56, 25, 44, 14, $.NSFont.boldSystemFontOfSize(11), $.NSColor.labelColor);
-pillPct.alignment = $.NSTextAlignmentCenter;
 function pillButton(frame, title, action) {
     const b = $.NSButton.alloc.initWithFrame(frame);
     b.bordered = false;
@@ -1150,12 +1238,15 @@ function updatePill(p) {
         return;
     }
     pillData = p;
+    const dark = isDark();
     const vf = $.NSScreen.screens.objectAtIndex(0).visibleFrame;
     // Debajo de la ventanita de siempre si está abierta, para no taparse.
     const top = vf.origin.y + vf.size.height - 10 - (visible ? curH + 12 : 0);
     pillPanel.setFrameDisplay($.NSMakeRect(vf.origin.x + vf.size.width - PW - 14, top - PH, PW, PH), true);
-    if (p.id !== pillKey) {
-        pillKey = p.id;
+    // Se vuelve a dibujar cuando cambia algo de lo que se ve (una subida va cambiando su porcentaje con el mismo id).
+    const key = [p.id, p.pct, p.tone, p.title, p.sub, p.icon, p.symbol, dark].join('|');
+    if (key !== pillKey) {
+        pillKey = key;
         pillTitle.stringValue = $(p.title);
         pillSub.stringValue = $(p.sub);
         const color = toneColor(p.tone);
@@ -1163,16 +1254,10 @@ function updatePill(p) {
         thumb.lockFocus;
         color.colorWithAlphaComponent(0.16).setFill;
         $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0, 0, 36, 36), 9, 9).fill;
-        drawSymbol('printer.fill', color, 8, 8, 20);
+        drawSymbol(p.symbol || 'printer.fill', color, 8, 8, 20);
         thumb.unlockFocus;
         pillThumb.image = thumb;
-        const ring = $.NSImage.alloc.initWithSize($.NSMakeSize(44, 44));
-        ring.lockFocus;
-        drawRing(22, 22, 19, 4, p.pct, color, $.NSColor.systemGrayColor.colorWithAlphaComponent(0.3));
-        if (p.icon) drawSymbol(p.icon, color, 12, 12, 20);
-        ring.unlockFocus;
-        pillRing.image = ring;
-        pillPct.stringValue = $(p.icon ? '' : p.pct + '%');
+        pillRing.image = ringImage(44, p.pct, p.tone, p.icon, 20);
         pillClose.hidden = p.until !== null;
     }
     if (!pillVisible) {
@@ -1182,7 +1267,7 @@ function updatePill(p) {
 }
 
 // --- Popup del click izquierdo sobre el ícono: avance total y una tarjeta por impresión ---
-const UW = 320, HEAD = 64, ROWH = 48, FOOT = 52;
+const UW = 360, HEAD = 64, ROWH = 56, FOOT = 52;
 const popupPanel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, UW, 200), $.NSWindowStyleMaskBorderless | $.NSWindowStyleMaskNonactivatingPanel, $.NSBackingStoreBuffered, false);
 popupPanel.level = $.NSPopUpMenuWindowLevel;
 popupPanel.opaque = false;
@@ -1205,26 +1290,34 @@ let trayMenu = null;
 
 function popupLabel(x, y, w, h, text, font, color, center) {
     const l = $.NSTextField.labelWithString($(text));
-    l.frame = $.NSMakeRect(x, y, w, h);
     l.font = font;
     l.textColor = color;
     l.lineBreakMode = $.NSLineBreakByTruncatingTail;
     if (center) l.alignment = $.NSTextAlignmentCenter;
+    placeLabel(l, x, y, w, h);
     popupBg.addSubview(l);
     return l;
 }
 
 function popupRing(x, y, size, pct, tone, icon) {
-    const color = toneColor(tone);
-    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(size, size));
-    img.lockFocus;
-    drawRing(size / 2, size / 2, size / 2 - 3, 3.5, pct, color, $.NSColor.systemGrayColor.colorWithAlphaComponent(0.3));
-    if (icon) drawSymbol(icon, color, size / 2 - 7, size / 2 - 7, 14);
-    img.unlockFocus;
+    const v = $.NSImageView.alloc.initWithFrame($.NSMakeRect(x, y, size, size));
+    v.image = ringImage(size, pct, tone, icon, 14);
+    popupBg.addSubview(v);
+}
+
+/** Foto de la placa (o del modelo) de una impresión, con las puntas redondeadas. */
+function popupThumb(x, y, size, file) {
+    const img = $.NSImage.alloc.initWithContentsOfFile($(file));
+    if (!img || img.isNil()) return false;
     const v = $.NSImageView.alloc.initWithFrame($.NSMakeRect(x, y, size, size));
     v.image = img;
+    v.imageScaling = $.NSImageScaleProportionallyUpOrDown;
+    v.wantsLayer = true;
+    v.layer.cornerRadius = 8;
+    v.layer.masksToBounds = true;
     popupBg.addSubview(v);
-    if (!icon) popupLabel(x, y + size / 2 - 7, size, 14, pct + '%', $.NSFont.boldSystemFontOfSize(size > 40 ? 11 : 9), $.NSColor.labelColor, true);
+
+    return true;
 }
 
 function popupButton(x, y, w, title, symbol, action) {
@@ -1238,6 +1331,9 @@ function popupButton(x, y, w, title, symbol, action) {
     popupBg.addSubview(b);
 }
 
+let popupHover = null; // el resaltado de la fila bajo el mouse
+let popupRows = []; // { top, bottom } de cada fila, en coordenadas del popup
+
 function renderPopup(p) {
     const old = [];
     const n = popupBg.subviews.count;
@@ -1247,15 +1343,38 @@ function renderPopup(p) {
     const H = HEAD + rows * ROWH + (p.moreLabel ? 20 : 0) + (rows ? 8 : 0) + FOOT;
     const textW = UW - 68 - 14;
 
-    popupRing(14, H - 10 - 44, 44, p.pct, p.tone, rows === 0 ? 'printer.fill' : null);
+    // El resaltado va primero: queda debajo de todo lo demás.
+    // Un NSBox y no un layer con backgroundColor: asignar el CGColor de un color armado a mano (con alfa) tira abajo el proceso.
+    popupHover = $.NSBox.alloc.initWithFrame($.NSMakeRect(6, 0, UW - 12, ROWH - 4));
+    popupHover.boxType = $.NSBoxCustom;
+    popupHover.borderType = $.NSNoBorder;
+    popupHover.titlePosition = $.NSNoTitle;
+    popupHover.cornerRadius = 8;
+    popupHover.fillColor = $.NSColor.colorWithWhiteAlpha(isDark() ? 1 : 0, 0.08);
+    popupHover.hidden = true;
+    popupBg.addSubview(popupHover);
+    popupRows = [];
+
+    popupRing(14, H - 10 - 44, 44, p.pct, p.tone, p.icon);
     popupLabel(68, H - 28, textW, 17, p.title, $.NSFont.boldSystemFontOfSize(13), $.NSColor.labelColor);
     popupLabel(68, H - 46, textW, 16, p.sub, $.NSFont.systemFontOfSize(12), $.NSColor.secondaryLabelColor);
 
+    const arrow = menuIcon('arrow.up.right.square');
     p.items.forEach((it, i) => {
         const top = H - HEAD - i * ROWH;
-        popupRing(14, top - 41, 34, it.pct, it.tone, it.icon);
-        popupLabel(58, top - 22, UW - 72, 16, it.title, $.NSFont.boldSystemFontOfSize(12), $.NSColor.labelColor);
-        popupLabel(58, top - 39, UW - 72, 15, it.sub, $.NSFont.systemFontOfSize(11), $.NSColor.secondaryLabelColor);
+        const mid = top - ROWH / 2;
+        popupRows.push({ top, bottom: top - ROWH });
+        // Con una sola impresión: su foto (el porcentaje ya está arriba). Con varias: el avance de cada una.
+        if (!(it.thumb && popupThumb(14, mid - 20, 40, it.thumb))) popupRing(14, mid - 20, 40, it.pct, it.tone, it.icon);
+        popupLabel(64, mid + 1, UW - 64 - 36, 17, it.title, $.NSFont.boldSystemFontOfSize(12), $.NSColor.labelColor);
+        popupLabel(64, mid - 17, UW - 64 - 36, 16, it.sub, $.NSFont.systemFontOfSize(11), $.NSColor.secondaryLabelColor);
+        if (arrow) {
+            // Se ve que la fila se abre: un click lleva a la impresión (o a la bandeja, en una subida).
+            const a = $.NSImageView.alloc.initWithFrame($.NSMakeRect(UW - 14 - 16, mid - 8, 16, 16));
+            a.image = arrow;
+            try { a.contentTintColor = $.NSColor.tertiaryLabelColor; } catch (e) { /* macOS < 10.14 */ }
+            popupBg.addSubview(a);
+        }
         const hit = $.NSButton.alloc.initWithFrame($.NSMakeRect(0, top - ROWH, UW, ROWH));
         hit.bordered = false;
         hit.title = $('');
@@ -1264,7 +1383,7 @@ function renderPopup(p) {
         hit.action = 'popupRow:';
         popupBg.addSubview(hit);
     });
-    if (p.moreLabel) popupLabel(58, FOOT + 2, UW - 72, 16, p.moreLabel, $.NSFont.systemFontOfSize(11), $.NSColor.secondaryLabelColor);
+    if (p.moreLabel) popupLabel(64, FOOT + 2, UW - 72, 16, p.moreLabel, $.NSFont.systemFontOfSize(11), $.NSColor.secondaryLabelColor);
 
     const line = $.NSView.alloc.initWithFrame($.NSMakeRect(14, FOOT - 2, UW - 28, 1));
     line.wantsLayer = true;
@@ -1277,6 +1396,18 @@ function renderPopup(p) {
     return H;
 }
 
+/** Resalta la fila que está bajo el mouse (m = posición en pantalla, o null si el mouse está fuera del popup). */
+function hoverRow(m) {
+    if (!popupHover) return;
+    let hit = null;
+    if (m) {
+        const y = m.y - popupPanel.frame.origin.y;
+        hit = popupRows.find((r) => y <= r.top && y > r.bottom) || null;
+    }
+    popupHover.hidden = !hit;
+    if (hit) popupHover.frame = $.NSMakeRect(6, hit.bottom + 2, UW - 12, ROWH - 4);
+}
+
 function placePopup(h) {
     const win = statusItem.button.window;
     const f = win.frame;
@@ -1287,7 +1418,7 @@ function placePopup(h) {
 
 function showPopup() {
     if (!popupData || !statusItem) return;
-    const key = JSON.stringify(popupData);
+    const key = JSON.stringify(popupData) + isDark();
     const h = key === popupKey ? popupBg.frame.size.height : renderPopup(popupData);
     popupKey = key;
     placePopup(h);
@@ -1449,7 +1580,7 @@ function tick() {
         updateTray(t, trayAlive);
         updatePill(trayAlive ? t.pill : null);
     } catch (e) {
-        console.log('Tray error: ' + e);
+        logLine('tray: ' + e + (e && e.line ? ' (línea ' + e.line + ')' : ''));
     }
 
     let s = null;

@@ -1,4 +1,4 @@
-import { t } from './i18n.js';
+import { language, t } from './i18n.js';
 
 /**
  * Avance de las impresiones (`prints` de GET /commands) para el ícono de la barra de menú: el
@@ -17,6 +17,10 @@ const MAX_POPUP = 6;
 const TONES = { running: 'yellow', paused: 'orange', error: 'red', done: 'green' };
 const ICONS = { paused: 'pause.fill', error: 'exclamationmark', done: 'checkmark' };
 const ACTIVE = ['running', 'paused', 'error'];
+/** Una subida terminada deja su aviso este tiempo. */
+const UPLOAD_DONE_MS = 6_000;
+/** Si la subida no avisa que terminó (se cayó algo), se descarta sola pasado este tiempo. */
+const UPLOAD_STALE_MS = 10 * 60_000;
 
 function duration(minutes) {
     const m = Math.max(1, Math.round(minutes));
@@ -25,13 +29,26 @@ function duration(minutes) {
     return h > 0 ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 }
 
-function subtitle(print) {
+/** Hora (y día, si no es hoy) en que termina algo que tiene `minutes` por delante. */
+export function finishTime(minutes, now = Date.now()) {
+    const end = new Date(now + Math.max(1, Math.round(minutes)) * 60_000);
+    const es = language() === 'es';
+    const time = end.toLocaleTimeString(es ? 'es-AR' : 'en-US', { hour: '2-digit', minute: '2-digit', hour12: !es });
+    const dayOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((dayOf(end) - dayOf(new Date(now))) / 86_400_000);
+    if (days <= 0) return time;
+    if (days === 1) return `${t('print.tomorrow')} ${time}`;
+
+    return `${end.toLocaleDateString(es ? 'es-AR' : 'en-US', { weekday: 'short' })} ${time}`;
+}
+
+function subtitle(print, now = Date.now()) {
     if (print.status === 'done') return t('print.done', { printer: print.printer });
     if (print.status === 'paused') return t('print.paused', { printer: print.printer });
     if (print.status === 'error') return t('print.error', { printer: print.printer });
 
     return print.remaining_minutes > 0
-        ? t('print.remaining', { printer: print.printer, time: duration(print.remaining_minutes) })
+        ? t('print.remaining_eta', { printer: print.printer, time: duration(print.remaining_minutes), eta: finishTime(print.remaining_minutes, now) })
         : print.printer;
 }
 
@@ -41,6 +58,8 @@ export class PrintStatus {
         this.memory = new Map(); // id → { status, title, doneAt }
         this.seeded = false; // lo que ya estaba al arrancar no dispara avisos
         this.card = null;
+        this.thumbs = {}; // thumb_key → ruta local de la foto (la baja run.js)
+        this.uploads = new Map(); // nombre → { name, phase, pct, queued, status, at, doneAt }
     }
 
     /** Sin sesión o sin conexión: no hay nada confiable que mostrar. */
@@ -87,8 +106,9 @@ export class PrintStatus {
         this.card = {
             id: `${print.id}:${print.status}:${now}`,
             printer: print.id,
+            symbol: 'printer.fill',
             title: print.title,
-            sub: subtitle(print),
+            sub: subtitle(print, now),
             pct: print.percent,
             tone: TONES[print.status],
             icon: ICONS[print.status] ?? null,
@@ -96,28 +116,99 @@ export class PrintStatus {
         };
     }
 
-    /** El aviso flotante vigente, o null. */
+    // --- Subidas de archivos (Subir un archivo / carpeta del slicer): se muestran igual que una impresión ---------
+
+    /**
+     * Una subida en curso. `phase`: `hash` (preparando, sin porcentaje), `send` (subiendo, con `pct`) o `verify` (ya subido,
+     * el servidor lo analiza). `queued` = cuántas más esperan.
+     */
+    uploadProgress(name, { phase = 'send', pct = null, queued = 0 } = {}, now = Date.now()) {
+        const before = this.uploads.get(name);
+        this.uploads.set(name, { name, phase, pct: pct === null ? null : Math.max(0, Math.min(100, Math.round(pct))), queued, status: 'running', at: before?.at ?? now, touched: now, doneAt: null });
+    }
+
+    /** Terminó (con `ok`, queda un aviso verde unos segundos) o se descartó (sin `ok`, ya hay otro aviso: ej. un error). */
+    uploadEnd(name, ok = false, now = Date.now()) {
+        const upload = this.uploads.get(name);
+        if (!upload) return;
+        if (ok) this.uploads.set(name, { ...upload, status: 'done', pct: 100, doneAt: now });
+        else this.uploads.delete(name);
+    }
+
+    /** Subidas vigentes (en curso, o terminadas hace poco). Descarta lo viejo. */
+    liveUploads(now = Date.now()) {
+        for (const [name, u] of this.uploads) {
+            if (u.status === 'done' ? now - u.doneAt > UPLOAD_DONE_MS : now - u.touched > UPLOAD_STALE_MS) this.uploads.delete(name);
+        }
+
+        return [...this.uploads.values()].sort((a, b) => a.at - b.at);
+    }
+
+    uploadsRunning(now = Date.now()) {
+        return this.liveUploads(now).filter((u) => u.status === 'running');
+    }
+
+    static uploadSub(u) {
+        return u.phase === 'hash' ? t('upload.preparing') : u.phase === 'verify' ? t('upload.verifying') : t('upload.sending');
+    }
+
+    /** El aviso flotante de la subida: la que está en curso (con las que esperan) o, un rato, la que terminó. */
+    uploadCard(now) {
+        const list = this.liveUploads(now);
+        const running = list.filter((u) => u.status === 'running');
+        const u = running[0] ?? list.filter((x) => x.status === 'done').pop();
+        if (!u) return null;
+        const more = running.length > 1 ? ` · ${t('upload.more', { count: running.length - 1 })}` : '';
+        const done = u.status === 'done';
+
+        return {
+            id: `upload:${u.name}`,
+            printer: null,
+            symbol: 'icloud.and.arrow.up',
+            action: 'open_inbox',
+            title: done ? t('upload.done') : u.phase === 'verify' ? t('upload.title_verifying') : u.phase === 'hash' ? t('upload.title_preparing') : t('upload.title'),
+            sub: `${u.name}${more}`,
+            pct: u.pct ?? 0,
+            tone: done ? 'green' : 'blue',
+            icon: done ? 'checkmark' : u.pct === null || u.phase === 'verify' ? 'arrow.up' : null,
+            until: done ? u.doneAt + UPLOAD_DONE_MS : null,
+        };
+    }
+
+    /** El aviso flotante vigente (el de una impresión manda sobre el de una subida), o null. */
     pill(now = Date.now()) {
-        return this.card && (this.card.until === null || this.card.until > now) ? this.card : null;
+        if (this.card && (this.card.until === null || this.card.until > now)) return this.card;
+
+        return this.uploadCard(now);
     }
 
     /** Lo que muestra el ícono: primero un problema, si no la que termina antes. */
     live(now = Date.now()) {
         const active = this.prints.filter((p) => ACTIVE.includes(p.status));
+        if (active.length === 0) {
+            const uploads = this.uploadsRunning(now);
+            if (uploads.length > 0) {
+                const pct = Math.round(uploads.reduce((n, u) => n + (u.pct ?? 0), 0) / uploads.length);
+                const indeterminate = uploads.every((u) => u.pct === null || u.phase === 'verify');
+
+                return { symbol: 'icloud.and.arrow.up', tone: 'blue', pct: indeterminate ? 0 : pct, label: indeterminate ? '' : uploads.length > 1 ? `${uploads.length} · ${pct}%` : `${pct}%` };
+            }
+        }
         const pick = active.find((p) => p.status === 'error')
             ?? active.find((p) => p.status === 'paused')
             ?? [...active].sort((a, b) => (a.remaining_minutes ?? Infinity) - (b.remaining_minutes ?? Infinity))[0]
             ?? this.prints.find((p) => p.doneAt !== null && now - p.doneAt < DONE_RING_MS);
         if (!pick) return null;
         // Con varias en curso el anillo es el avance de todas juntas (ver overall) y el número
-        // al lado, cuántas son; con una sola, su propio avance.
+        // al lado, cuántas son; con una sola, su propio avance. Un problema no tiene avance que mostrar.
         const pct = active.length > 1 ? PrintStatus.overall(active) : pick.percent;
+        const label = active.length > 1 ? `${active.length} · ${pct}%` : pick.status === 'done' || pick.status === 'error' ? '' : `${pick.percent}%`;
 
         return {
-            symbol: 'printer.fill',
+            symbol: pick.status === 'error' ? 'exclamationmark.triangle.fill' : pick.status === 'paused' ? 'pause.fill' : 'printer.fill',
             tone: TONES[pick.status],
             pct,
-            label: active.length > 1 ? `${active.length} · ${pct}%` : pick.status === 'done' ? '' : `${pick.percent}%`,
+            label,
         };
     }
 
@@ -149,35 +240,106 @@ export class PrintStatus {
     }
 
     /**
-     * Contenido del popup del click izquierdo sobre el ícono: el avance total y una tarjeta por
-     * impresión en curso (siempre hay popup: sin impresiones muestra el aviso de vacío).
+     * Encabezado del popup según lo que haya: todo con problema, todo pausado, o en curso (con cuántas y cuándo terminan).
+     * @returns {{ title: string, sub: string, pct: number, tone: string, icon: string|null }}
      */
-    popup() {
+    popupHeader(prints, uploads, now) {
+        if (prints.length === 0 && uploads.length === 0) {
+            return { title: t('print.none'), sub: t('print.none_hint'), pct: 0, tone: 'gray', icon: 'printer.fill' };
+        }
+        if (prints.length === 0) {
+            const pct = Math.round(uploads.reduce((n, u) => n + (u.pct ?? 0), 0) / uploads.length);
+            const sure = uploads.some((u) => u.pct !== null && u.phase !== 'verify');
+
+            return {
+                title: t('upload.menu_title'),
+                sub: uploads.length > 1 ? t('upload.total', { count: uploads.length, pct }) : uploads[0].name,
+                pct: sure ? pct : 0,
+                tone: 'blue',
+                icon: sure ? null : 'arrow.up',
+            };
+        }
+        const errors = prints.filter((p) => p.status === 'error');
+        const paused = prints.filter((p) => p.status === 'paused');
+        const worst = errors[0] ?? paused[0] ?? prints[0];
+        const known = prints.filter((p) => p.remaining_minutes > 0);
+        const eta = known.length > 0 ? finishTime(Math.max(...known.map((p) => p.remaining_minutes)), now) : null;
+        const pct = PrintStatus.overall(prints);
+
+        if (errors.length === prints.length) {
+            return { title: t('print.menu_error'), sub: t('print.error_count', { count: errors.length }), pct, tone: 'red', icon: 'exclamationmark' };
+        }
+        if (paused.length + errors.length === prints.length) {
+            return { title: t('print.menu_paused'), sub: t('print.paused_count', { count: paused.length }), pct, tone: TONES[worst.status], icon: 'pause.fill' };
+        }
+        let sub = prints.length > 1
+            ? (eta ? t('print.total_eta', { count: prints.length, pct, eta }) : t('print.total', { count: prints.length, pct }))
+            : (eta ? t('print.eta', { eta }) : t('print.single'));
+        if (errors.length > 0) sub += ` · ${t('print.some_error', { count: errors.length })}`;
+
+        return { title: t('print.menu_title'), sub, pct, tone: TONES[worst.status], icon: null };
+    }
+
+    /**
+     * Contenido del popup del click izquierdo sobre el ícono: el avance total y una tarjeta por
+     * impresión en curso (siempre hay popup: sin impresiones muestra el aviso de vacío). Con UNA sola
+     * impresión la tarjeta lleva la foto de la placa en lugar del porcentaje (que ya está arriba); con
+     * varias, cada una lleva su porcentaje porque van distintas. Debajo van las subidas de archivos.
+     */
+    popup(now = Date.now()) {
         const active = this.prints.filter((p) => ACTIVE.includes(p.status));
+        const uploads = this.liveUploads(now).filter((u) => u.status === 'running');
         const sorted = [...active].sort((a, b) => (a.remaining_minutes ?? Infinity) - (b.remaining_minutes ?? Infinity));
-        const worst = active.find((p) => p.status === 'error') ?? active.find((p) => p.status === 'paused') ?? active[0];
+        const single = active.length === 1;
+        const rows = [
+            ...sorted.map((p) => ({
+                action: `print:${p.id}`,
+                title: p.title,
+                sub: subtitle(p, now),
+                pct: p.percent,
+                tone: TONES[p.status],
+                icon: ICONS[p.status] ?? null,
+                thumb: single ? (this.thumbs[p.thumb_key] ?? null) : null,
+            })),
+            ...uploads.map((u) => ({
+                action: 'open_inbox',
+                title: u.name,
+                sub: PrintStatus.uploadSub(u),
+                pct: u.pct ?? 0,
+                tone: 'blue',
+                icon: u.pct === null || u.phase === 'verify' ? 'arrow.up' : null,
+                thumb: null,
+            })),
+        ];
 
         return {
-            title: active.length > 0 ? t('print.menu_title') : t('print.none'),
-            sub: active.length > 1 ? t('print.total', { count: active.length, pct: PrintStatus.overall(active) }) : active.length === 1 ? subtitle(active[0]) : t('print.none_hint'),
-            pct: active.length > 0 ? PrintStatus.overall(active) : 0,
-            tone: worst ? TONES[worst.status] : 'gray',
-            items: sorted.slice(0, MAX_POPUP).map((p) => ({ id: p.id, title: p.title, sub: subtitle(p), pct: p.percent, tone: TONES[p.status], icon: ICONS[p.status] ?? null })),
-            more: Math.max(0, sorted.length - MAX_POPUP),
-            moreLabel: sorted.length > MAX_POPUP ? t('print.more', { count: sorted.length - MAX_POPUP }) : '',
+            ...this.popupHeader(active, uploads, now),
+            items: rows.slice(0, MAX_POPUP),
+            more: Math.max(0, rows.length - MAX_POPUP),
+            moreLabel: rows.length > MAX_POPUP ? t('print.more', { count: rows.length - MAX_POPUP }) : '',
             monitor: t('print.open_monitor'),
             settings: t('tray.settings'),
         };
     }
 
     /** Bloque «Imprimiendo ahora» del menú (vacío si no hay nada en curso). */
-    menu() {
+    menu(now = Date.now()) {
         const active = this.prints.filter((p) => ACTIVE.includes(p.status));
-        if (active.length === 0) return [];
+        const uploads = this.uploadsRunning(now);
 
         return [
-            { label: t('print.menu_title'), disabled: true },
-            ...active.map((p) => ({ id: `print:${p.id}`, label: `${p.percent}% · ${p.title} · ${subtitle(p)}`, icon: p.status === 'running' ? 'printer' : 'pause' })),
+            ...(active.length > 0
+                ? [
+                    { label: t('print.menu_title'), disabled: true },
+                    ...active.map((p) => ({ id: `print:${p.id}`, label: `${p.percent}% · ${p.title} · ${subtitle(p, now)}`, icon: p.status === 'running' ? 'printer' : 'pause' })),
+                ]
+                : []),
+            ...(uploads.length > 0
+                ? [
+                    { label: t('upload.menu_title'), disabled: true },
+                    ...uploads.map((u) => ({ id: 'open_inbox', label: `${u.pct === null || u.phase === 'verify' ? '' : `${u.pct}% · `}${u.name} · ${PrintStatus.uploadSub(u)}`, icon: 'upload' })),
+                ]
+                : []),
         ];
     }
 

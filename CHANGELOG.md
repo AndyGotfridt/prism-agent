@@ -14,6 +14,19 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## Sin publicar
+
+Requiere el servidor con `GET /prints/{id}/thumb` (foto de la placa); sin él, las tarjetas quedan con el porcentaje.
+
+- Popup de macOS: el porcentaje y los textos ya no salen corridos respecto del anillo. El número se dibuja dentro del anillo (se mide y se centra a mano) y cada texto se ajusta a su propio alto: la posición vertical de un campo de texto cambia entre versiones de macOS.
+- Con UNA impresión, la tarjeta muestra la foto de la placa (o del modelo) en lugar de repetir el porcentaje que ya está arriba; con varias, cada tarjeta sigue con su porcentaje porque van distintas. La foto se baja una vez por impresión a `print-thumbs/` (quedan las últimas 24).
+- Hora estimada de finalización en cada tarjeta («termina 21:53», con «mañana» o el día si no es hoy) y en el encabezado (la última en terminar).
+- Abrir la impresión: la fila se resalta al pasar el mouse y lleva una flecha; el click abre la impresión (o la bandeja, en una subida).
+- Encabezado según el estado: con todas con problema dice «Impresión con problemas» (antes seguía diciendo «Imprimiendo ahora» con 0 %), con todas pausadas «Impresión pausada»; el anillo muestra el símbolo en vez de un 0 % sin sentido. En la barra de menú, un problema ya no muestra el porcentaje.
+- Subida de archivos (macOS): se muestra como las impresiones. Anillo azul en la barra con el avance, aviso en píldora que se actualiza solo («Subiendo archivo», «Verificando archivo») y tarjeta en el popup. Sigue el aviso final de siempre («Importado correctamente» o el error). Respeta «avisos de escritorio» de Mi perfil. En Windows y Linux queda la ventanita de antes.
+- Arreglo de un cierre del auxiliar de macOS: asignar a una capa el `CGColor` de un color armado a mano (con transparencia) mata el proceso entero con SIGKILL, y con él el ícono de la barra. Los resaltados usan un `NSBox`. Además, cada acción del auxiliar (click en el ícono, en una fila, etc.) va envuelta en un manejo de errores y los errores quedan en `tray-helper.log` (carpeta de estado); si el auxiliar cae, el agente lo anota en su log con el código de salida.
+- Pendiente de confirmar en la otra Mac donde el ícono desaparecía al hacer click: si era este mismo cierre. Si vuelve a pasar, `tray-helper.log` dice por qué.
+
 ## 1.1.39 (beta) — 2026-12-12
 
 - Barra de menú de macOS: el ícono muestra el avance de las impresiones en un anillo (con el número de impresiones en curso cuando hay varias), un aviso flotante en forma de píldora al empezar, terminar, pausar o fallar (sólo para lo suscripto en la web), y el bloque «Imprimiendo ahora» en el menú.
