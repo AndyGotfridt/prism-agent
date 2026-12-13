@@ -1457,7 +1457,12 @@ class Agent {
             if ((this.thumbRetry.get(key) ?? 0) > Date.now()) continue;
             try {
                 const res = await this.api.get(p.thumb, { raw: true });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) {
+                    // El servidor explica por qué no hay foto (JSON con message): sin eso un 404 no dice nada.
+                    let why = '';
+                    try { why = (JSON.parse(await res.text()).message || '').toString().slice(0, 200); } catch { /* sin detalle */ }
+                    throw new Error(`HTTP ${res.status}${why ? ` (${why})` : ''}`);
+                }
                 ensureDir(THUMBS_DIR);
                 writeFileSync(file, Buffer.from(await res.arrayBuffer()));
                 this.printStatus.thumbs[key] = file;

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { platform } from 'node:os';
+import { platform, release } from 'node:os';
 import { join } from 'node:path';
 import { ensureDir } from './fs-util.js';
 import { warn } from './log.js';
@@ -380,6 +380,16 @@ function windowsHelperScript() {
 }
 
 /** Abre el log del auxiliar para agregar; si creció de más, arranca de cero. */
+/** Las últimas líneas de tray-helper.log en una sola línea (vacío si no hay nada: el auxiliar cayó sin poder escribir). */
+function helperLogTail() {
+    try {
+        const lines = readFileSync(HELPER_LOG, 'utf8').trim().split('\n').slice(-6);
+        return lines.join(' | ').slice(-600) || '(empty)';
+    } catch {
+        return '(none)';
+    }
+}
+
 function helperLogFd() {
     try {
         ensureDir(STATE_DIR);
@@ -409,10 +419,15 @@ function ensureHelper() {
             // El error con que cae el auxiliar (si cae) queda en tray-helper.log: sin terminal no se vería.
             helper = spawn('osascript', ['-l', 'JavaScript', '-e', MAC_SCRIPT], { env, stdio: ['ignore', 'ignore', helperLogFd()] });
         }
+        const startedAt = Date.now();
         helper.on('exit', (code, signal) => {
             helper = null;
-            if (code !== 0 && code !== null) warn(`Tray helper exited (code ${code}); see ${HELPER_LOG}`);
-            else if (signal) warn(`Tray helper killed (${signal}); see ${HELPER_LOG}`);
+            // El log del auxiliar vive en la computadora del cliente: se copia al log normal (el que se ve desde el servidor)
+            // junto con cuánto vivió y en qué sistema, que es lo que ayuda a distinguir un cierre al arrancar de uno más tarde.
+            if ((code !== 0 && code !== null) || signal) {
+                const how = signal ? `killed (${signal})` : `exited (code ${code})`;
+                warn(`Tray helper ${how} after ${Math.round((Date.now() - startedAt) / 1000)}s on ${platform()} ${release()}; helper log: ${helperLogTail()}`);
+            }
         });
         helper.on('error', (err) => {
             helper = null;
@@ -786,6 +801,7 @@ function logLine(msg) {
         fh.closeFile;
     } catch (e) { /* sin log no pasa nada */ }
 }
+logLine('helper started (pid ' + $.NSProcessInfo.processInfo.processIdentifier + ')');
 // Cada acción del usuario (click en el ícono, en una fila…) va envuelta: una excepción suelta dentro de un callback de
 // Cocoa tira abajo todo el proceso, y con él el ícono de la barra.
 function safe(name, fn) {
@@ -1419,7 +1435,10 @@ function placePopup(h) {
 function showPopup() {
     if (!popupData || !statusItem) return;
     const key = JSON.stringify(popupData) + isDark();
+    // Marcas antes y después de armar el popup: si el proceso cae justo ahí (SIGKILL no deja error), el log muestra hasta dónde llegó.
+    if (key !== popupKey) logLine('popup: render start (' + popupData.items.length + ' rows)');
     const h = key === popupKey ? popupBg.frame.size.height : renderPopup(popupData);
+    if (key !== popupKey) logLine('popup: render end');
     popupKey = key;
     placePopup(h);
     popupPanel.orderFrontRegardless;
