@@ -14,6 +14,11 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.42 (beta) — 2026-12-12
+
+- macOS: los avisos que sólo abren una pantalla (terminó, falló, se canceló una impresión) salen en la ventanita del agente, con la foto grande, igual que el avance. Los que piden responder (aprobar, rechazar, apagar un enchufe) siguen en el centro de notificaciones; y si el auxiliar de la bandeja no está vivo (`popupAlive()`), todos vuelven a él.
+- El anillo de una impresión en curso pasa de amarillo a verde a medida que avanza (arranca el cambio al 40% y llega a verde pleno al 95%): en el popup, en el ícono de la barra y en la tarjeta del aviso. Pausada, con error y las subidas no cambian de color.
+
 ## 1.1.41 (beta) — 2026-12-12
 
 Diagnóstico de dos fallas que se vieron en otra Mac. Sin cambios de comportamiento.
