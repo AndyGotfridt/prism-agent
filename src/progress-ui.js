@@ -110,26 +110,28 @@ function flushPending() {
  * `run`. `image` = ruta de un JPEG/PNG local que se muestra grande debajo del texto (la foto de
  * la cámara al terminar una impresión). Devuelve cuánto se queda (ms).
  */
-export function showMessage(title, text, tone = 'info', action = null, { image = null } = {}) {
+export function showMessage(title, text, tone = 'info', action = null, { image = null, icon = null, actions = null, durationMs = null } = {}) {
     if (!progressSupported()) return 0;
 
-    const duration = image ? 20_000 : action ? 12_000 : tone === 'error' ? 10_000 : 6_000;
+    // `actions` = hasta dos botones ({ label, run }); `action` = uno solo (como antes).
+    const list = (Array.isArray(actions) && actions.length > 0 ? actions : action ? [action] : []).slice(0, 2);
+    const duration = durationMs ?? (image ? 20_000 : list.length > 0 ? 12_000 : tone === 'error' ? 10_000 : 6_000);
     clearTimeout(pendingTimer);
     pendingTimer = null;
     messageUntil = 0;
     stopMessageAction();
 
     let prompt = null;
-    if (action) {
+    if (list.length > 0) {
         const id = randomUUID();
-        prompt = { id, actions: [{ id: 'run', label: action.label }] };
+        prompt = { id, actions: list.map((a, i) => ({ id: String(i), label: a.label })) };
         rmSync(RESPONSE, { force: true });
         const poll = setInterval(() => {
             const res = readResponse();
             if (res?.id !== id) return;
             stopMessageAction();
             try {
-                action.run();
+                list[Number(res.action)]?.run();
             } catch (err) {
                 warn(`Popup error: ${err.message}`);
             }
@@ -137,7 +139,7 @@ export function showMessage(title, text, tone = 'info', action = null, { image =
         messageAction = { id, poll, until: setTimeout(stopMessageAction, duration) };
     }
 
-    write({ title, text, bar: false, tone, closeInMs: duration, prompt, image });
+    write({ title, text, bar: false, tone, closeInMs: duration, prompt, image, icon });
     messageUntil = Date.now() + duration;
     // Al terminar: lo que haya quedado de progreso, o la pregunta pendiente.
     pendingTimer = setTimeout(flushPending, duration);
@@ -218,6 +220,7 @@ function write(state) {
         tone: state.tone ?? 'progress',
         prompt: state.prompt ?? null,
         image: state.image ?? null,
+        icon: state.icon ?? null,
         kind: state.kind ?? null,
         updated: lastWrite,
         closeAt: state.closeInMs !== undefined ? lastWrite + state.closeInMs : null,
@@ -1001,6 +1004,25 @@ imgV.hidden = true;
 bg.addSubview(imgV);
 let imgPath = null;
 
+// Anillo con el icono del aviso (terminó, falló, apagar…), a la derecha del título: la misma pieza que la píldora de una impresión.
+const RING = 44;
+const ringV = $.NSImageView.alloc.initWithFrame($.NSMakeRect(W - M - RING, 0, RING, RING));
+ringV.hidden = true;
+bg.addSubview(ringV);
+let ringKey = '';
+let ringOn = false;
+function ringTone(tone) {
+    return tone === 'error' ? 'red' : tone === 'success' ? 'green' : tone === 'warning' ? 'orange' : 'blue';
+}
+function layoutHeader() {
+    const textW = W - 2 * M - (ringOn ? RING + 8 : 0);
+    placeLabel(appL, M, curH - 24, W - 2 * M - 22, 14);
+    placeLabel(titleL, M, curH - 44, textW, 18);
+    placeLabel(textL, M, curH - 62, textW, 16);
+    ringV.frame = $.NSMakeRect(W - M - RING, curH - 24 - RING + 4, RING, RING);
+    ringV.hidden = !ringOn;
+}
+
 // Foto debajo del texto: el panel crece y lo de arriba (app, título, texto, ✕) sube; la barra
 // y los botones quedan abajo, donde estaban.
 function setImage(p) {
@@ -1015,9 +1037,7 @@ function setImage(p) {
     imgV.hidden = !img;
     curH = H + (img ? IMG_H + IMG_GAP : 0);
     bg.frame = $.NSMakeRect(0, 0, W, curH);
-    placeLabel(appL, M, curH - 24, W - 2 * M - 22, 14);
-    placeLabel(titleL, M, curH - 44, W - 2 * M, 18);
-    placeLabel(textL, M, curH - 62, W - 2 * M, 16);
+    layoutHeader();
     closeBtn.frame = $.NSMakeRect(W - 30, curH - 28, 22, 22);
     if (visible) panel.setFrameDisplay(menuBarRect(), true);
 }
@@ -1359,12 +1379,13 @@ function popupThumb(x, y, size, file) {
     return true;
 }
 
-function popupButton(x, y, w, title, symbol, action) {
+function popupButton(x, y, w, title, symbol, action, iconOnly = false) {
     const b = $.NSButton.alloc.initWithFrame($.NSMakeRect(x, y, w, 28));
     b.bezelStyle = 1;
-    b.title = $(title);
+    b.title = $(iconOnly ? '' : title);
+    if (iconOnly) b.toolTip = $(title);
     const img = menuIcon(symbol);
-    if (img) { b.image = img; b.imagePosition = 2; }
+    if (img) { b.image = img; b.imagePosition = iconOnly ? 1 : 2; }
     b.target = ticker;
     b.action = action;
     popupBg.addSubview(b);
@@ -1435,7 +1456,7 @@ function renderPopup(p) {
     line.fillColor = $.NSColor.separatorColor;
     popupBg.addSubview(line);
     popupButton(14, 12, 140, p.monitor, 'printer', 'popupMonitor:');
-    popupButton(UW - 14 - 110, 12, 110, p.settings, 'gearshape', 'popupSettings:');
+    popupButton(UW - 14 - 34, 12, 34, p.settings, 'gearshape', 'popupSettings:', true);
 
     popupBg.frame = $.NSMakeRect(0, 0, UW, H);
     return H;
@@ -1660,6 +1681,14 @@ function tick() {
     textL.stringValue = $(s.text);
     titleL.textColor = s.tone === 'error' ? $.NSColor.systemRedColor : s.tone === 'success' ? $.NSColor.systemGreenColor : $.NSColor.labelColor;
     setImage(s.image || null);
+    const wantRing = !!s.icon;
+    const key = wantRing ? [s.icon, s.tone, isDark()].join('|') : '';
+    if (key !== ringKey || wantRing !== ringOn) {
+        ringKey = key;
+        ringOn = wantRing;
+        if (wantRing) ringV.image = ringImage(RING, 100, ringTone(s.tone), s.icon, 20);
+        layoutHeader();
+    }
     btns.forEach((b, i) => {
         const a = prompt && prompt.actions[i];
         b.hidden = !a;

@@ -47,6 +47,9 @@ function subtitle(print, now = Date.now()) {
     if (print.status === 'paused') return t('print.paused', { printer: print.printer });
     if (print.status === 'error') return t('print.error', { printer: print.printer });
 
+    // Lo que hace la impresora ahora (calibrando, calentando, cambiando filamento…) pesa más que el tiempo que falta.
+    if (print.stage) return `${print.printer} · ${print.stage}`;
+
     return print.remaining_minutes > 0
         ? t('print.remaining_eta', { printer: print.printer, time: duration(print.remaining_minutes), eta: finishTime(print.remaining_minutes, now) })
         : print.printer;

@@ -1351,7 +1351,13 @@ class Agent {
                 // En macOS, un aviso que sólo abre una pantalla (terminó, falló, se canceló) sale en la ventanita del agente, con
                 // la foto grande, igual que el avance. Los que piden responder (aprobar, rechazar, apagar) siguen en el centro
                 // de notificaciones, que tiene botones y campo de texto; y si el auxiliar de la bandeja no está vivo, también.
-                const inPopup = process.platform === 'darwin' && popupAlive() && !actions.some((a) => a.kind === 'api');
+                // Con la tarjeta (anillo, foto y hasta dos botones) salen todos menos los que piden escribir un texto (rechazar con motivo).
+                const inPopup = process.platform === 'darwin' && popupAlive() && !actions.some((a) => a.input);
+                if (inPopup) {
+                    const ms = this.showAlertCard(alert, actions, image);
+                    if (this.alertQueue.length > 0) await sleep(Math.min(ms, 15_000));
+                    continue;
+                }
                 const native = inPopup ? false : await showNative({
                     title: alert.title,
                     text: alert.text ?? '',
@@ -1372,6 +1378,34 @@ class Agent {
         })()
             .catch((err) => warn(`Desktop alert failed: ${err.message}`))
             .finally(() => { this.showingAlerts = false; });
+    }
+
+    /**
+     * El aviso como tarjeta del agente (macOS): anillo con el icono, título, texto, la foto si la hay y hasta dos botones.
+     * Los botones `api` (apagar, mantener encendida) mandan la respuesta por el mismo camino que los nativos
+     * (RESPONSES_DIR + drainAlertResponses). Devuelve cuánto queda en pantalla (ms).
+     */
+    showAlertCard(alert, actions, image) {
+        const hasApi = actions.some((a) => a.kind === 'api');
+        const buttons = actions.filter((a) => (hasApi ? a.kind === 'api' : true)).slice(0, 2).map((a) => ({
+            label: a.label,
+            run: a.kind === 'open'
+                ? () => openUrl(a.url)
+                : () => {
+                    ensureDir(RESPONSES_DIR);
+                    writeFileSync(join(RESPONSES_DIR, `${Date.now()}-${alert.id}-${a.id}.json`), JSON.stringify({ alert: Number(alert.id), action: a.id, text: '' }));
+                    this.drainAlertResponses();
+                },
+        }));
+        const power = alert.icon === 'power';
+
+        return showMessage(alert.title, alert.text ?? '', power ? 'warning' : (alert.tone ?? 'info'), null, {
+            image,
+            icon: alert.icon ?? null,
+            actions: buttons,
+            // Una pregunta con respuesta (apagar o no) queda hasta que la contesten o venza en el server.
+            durationMs: hasApi ? 5 * 60_000 : null,
+        });
     }
 
     /**
@@ -1438,6 +1472,10 @@ class Agent {
 
     /** Aviso corto, sin botones, con el resultado de una respuesta (nativo; la ventanita de respaldo). */
     async showResult(title, text, tone) {
+        if (process.platform === 'darwin' && popupAlive()) {
+            showMessage(title, text, tone, null, { icon: tone === 'error' ? 'exclamationmark' : 'checkmark' });
+            return;
+        }
         const native = await showNative({ title, text, origin: new URL(this.baseUrl).origin, wait: 10 });
         if (!native) notify(title, text, tone);
     }
@@ -1770,8 +1808,14 @@ class Agent {
                 log(`${name}: ready for review (#${result.item_id})`);
                 const url = item.url ?? this.inboxUrl;
                 this.trackRecent(name, { status: 'ready', url });
-                // Con «abrir solo» activado ya se abre: el botón sería redundante.
-                this.announce('Importado correctamente', name, 'success', cfg.open_inbox_on_ready || !url ? null : { label: 'Abrir', run: () => openUrl(url) });
+                if (UPLOAD_CARDS && cfg.notify_desktop) {
+                    // La misma tarjeta de la subida, en verde unos segundos; al tocarla abre la bandeja.
+                    this.printStatus.uploadEnd(name, true);
+                    this.refreshTray();
+                } else {
+                    // Con «abrir solo» activado ya se abre: el botón sería redundante.
+                    this.announce('Importado correctamente', name, 'success', cfg.open_inbox_on_ready || !url ? null : { label: 'Abrir', run: () => openUrl(url) });
+                }
                 if (cfg.open_inbox_on_ready) openUrl(url);
             })
             .catch((err) => {
@@ -1795,7 +1839,8 @@ class Agent {
 
     /** Termina la tarjeta de una subida (el resultado, bien o mal, ya lo da su aviso). */
     endUploadCard(name) {
-        if (!UPLOAD_CARDS || !this.printStatus.uploads.has(name)) return;
+        // Una que ya quedó «lista» sigue unos segundos en verde: no se descarta.
+        if (!UPLOAD_CARDS || this.printStatus.uploads.get(name)?.status !== 'running') return;
         this.printStatus.uploadEnd(name);
         this.refreshTray();
     }
