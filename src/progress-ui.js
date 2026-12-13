@@ -1394,10 +1394,12 @@ function renderPopup(p) {
     popupBg.addSubview(popupHover);
     popupRows = [];
 
+    logLine('popup: header');
     popupRing(14, H - 10 - 44, 44, p.pct, p.tone, p.icon);
     popupLabel(68, H - 28, textW, 17, p.title, $.NSFont.boldSystemFontOfSize(13), $.NSColor.labelColor);
     popupLabel(68, H - 46, textW, 16, p.sub, $.NSFont.systemFontOfSize(12), $.NSColor.secondaryLabelColor);
 
+    logLine('popup: header done');
     const arrow = menuIcon('arrow.up.right.square');
     p.items.forEach((it, i) => {
         const top = H - HEAD - i * ROWH;
@@ -1424,9 +1426,13 @@ function renderPopup(p) {
     });
     if (p.moreLabel) popupLabel(64, FOOT + 2, UW - 72, 16, p.moreLabel, $.NSFont.systemFontOfSize(11), $.NSColor.secondaryLabelColor);
 
-    const line = $.NSView.alloc.initWithFrame($.NSMakeRect(14, FOOT - 2, UW - 28, 1));
-    line.wantsLayer = true;
-    line.layer.backgroundColor = $.NSColor.separatorColor.CGColor;
+    logLine('popup: rows done');
+    // Un NSBox y no un layer con backgroundColor: el CGColor de un color del sistema (con alfa) mata el proceso en algunas Mac.
+    const line = $.NSBox.alloc.initWithFrame($.NSMakeRect(14, FOOT - 2, UW - 28, 1));
+    line.boxType = $.NSBoxCustom;
+    line.borderType = $.NSNoBorder;
+    line.titlePosition = $.NSNoTitle;
+    line.fillColor = $.NSColor.separatorColor;
     popupBg.addSubview(line);
     popupButton(14, 12, 140, p.monitor, 'printer', 'popupMonitor:');
     popupButton(UW - 14 - 110, 12, 110, p.settings, 'gearshape', 'popupSettings:');
