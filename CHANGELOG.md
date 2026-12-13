@@ -14,6 +14,15 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+
+## 1.1.44 (beta) — 2026-12-13
+
+- macOS: los avisos del server (terminó, falló o se canceló una impresión; "¿apago el enchufe?") salen como tarjeta del agente con anillo e icono, foto y hasta dos botones (`showMessage` con `actions`, `icon`, `durationMs`; `run.js` `showAlertCard`). Los botones `api` sin campo de texto responden por RESPONSES_DIR + `drainAlertResponses`; sólo los que piden texto (rechazar con motivo) siguen como notificación nativa. El resultado de la respuesta también sale como tarjeta.
+- Apagar / Mantener encendida (antes Apagar ya / No apagar / Ver impresoras). Fin de impresión: Ver impresión y, si hay otro trabajo planificado en la cola de la impresora, Ver próximo trabajo (sin Ver monitor).
+- La etapa que informa la impresora (`stage`: calibrando, calentando, cambiando filamento…) va en el subtítulo de la fila y de la píldora.
+- Popup: Ajustes sólo con el icono (tooltip); el botón del monitor pasa a Ver cola (abre `/print-jobs/queue`).
+- Subida de un archivo (macOS): al quedar lista la tarjeta se queda unos segundos en verde en lugar del aviso viejo.
+
 ## 1.1.43 (beta) — 2026-12-13
 
 - Arreglo del cierre del auxiliar de macOS al abrir el popup (visto en macOS 27.2: `Tray helper killed (SIGKILL)` justo después de `popup: render start`). La línea separadora del popup asignaba `$.NSColor.separatorColor.CGColor` a un layer; el `CGColor` de un color del sistema con alfa mata el proceso en algunas versiones. Ahora es un `NSBox` con `fillColor`: ya no queda ningún `CGColor` en el auxiliar.
