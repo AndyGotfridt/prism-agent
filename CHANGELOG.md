@@ -14,6 +14,11 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+## 1.1.43 (beta) — 2026-12-13
+
+- Arreglo del cierre del auxiliar de macOS al abrir el popup (visto en macOS 27.2: `Tray helper killed (SIGKILL)` justo después de `popup: render start`). La línea separadora del popup asignaba `$.NSColor.separatorColor.CGColor` a un layer; el `CGColor` de un color del sistema con alfa mata el proceso en algunas versiones. Ahora es un `NSBox` con `fillColor`: ya no queda ningún `CGColor` en el auxiliar.
+- Marcas en `tray-helper.log` por etapa del armado del popup (`header`, `header done`, `rows done`, `render end`): si vuelve a caer, la última dice en qué paso.
+
 ## 1.1.42 (beta) — 2026-12-12
 
 - macOS: los avisos que sólo abren una pantalla (terminó, falló, se canceló una impresión) salen en la ventanita del agente, con la foto grande, igual que el avance. Los que piden responder (aprobar, rechazar, apagar un enchufe) siguen en el centro de notificaciones; y si el auxiliar de la bandeja no está vivo (`popupAlive()`), todos vuelven a él.
