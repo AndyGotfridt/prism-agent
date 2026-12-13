@@ -129,6 +129,8 @@ export class CommandRunner {
     async execute(cmd) {
         // Enchufes: no son de una impresora; los guarda la restricción a IPs privadas (plugs.js).
         if (cmd.type === 'http.request' || cmd.type === 'http.poll') return httpRequest(cmd.payload ?? {});
+        // Chequeo de vida del server: con contestar alcanza.
+        if (cmd.type === 'bridge.ping') return {};
 
         const link = this.getLink(cmd.printer_id);
         if (!link) throw new Error('Esa impresora no es de este puente');
