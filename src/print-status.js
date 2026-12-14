@@ -178,13 +178,13 @@ export class PrintStatus {
         return {
             id: `upload:${u.name}`,
             printer: null,
-            symbol: 'icloud.and.arrow.up',
+            symbol: u.phase === 'verify' && !done ? 'doc.text.magnifyingglass' : 'icloud.and.arrow.up',
             action: 'open_inbox',
             title: u.phase === 'drive' ? (u.title ?? t('drive.card_title')) : done ? t('upload.done') : u.phase === 'verify' ? t('upload.title_verifying') : u.phase === 'hash' ? t('upload.title_preparing') : t('upload.title'),
             sub: u.phase === 'drive' ? (u.text ?? '') : `${u.name}${more}`,
             pct: u.pct ?? 0,
             tone: done ? 'green' : 'blue',
-            icon: done ? 'checkmark' : u.pct === null || u.phase === 'verify' ? 'arrow.up' : null,
+            icon: done ? 'checkmark' : u.phase === 'verify' ? 'magnifyingglass' : u.pct === null ? 'arrow.up' : null,
             until: done ? u.doneAt + UPLOAD_DONE_MS : null,
         };
     }
@@ -205,7 +205,9 @@ export class PrintStatus {
                 const pct = Math.round(uploads.reduce((n, u) => n + (u.pct ?? 0), 0) / uploads.length);
                 const indeterminate = uploads.every((u) => u.pct === null || u.phase === 'verify');
 
-                return { symbol: 'icloud.and.arrow.up', tone: 'blue', pct: indeterminate ? 0 : pct, label: indeterminate ? '' : uploads.length > 1 ? `${uploads.length} · ${pct}%` : `${pct}%` };
+                const verifying = uploads.every((u) => u.phase === 'verify');
+
+                return { symbol: verifying ? 'doc.text.magnifyingglass' : 'icloud.and.arrow.up', tone: 'blue', pct: indeterminate ? 0 : pct, label: indeterminate ? '' : uploads.length > 1 ? `${uploads.length} · ${pct}%` : `${pct}%` };
             }
         }
         const pick = active.find((p) => p.status === 'error')
@@ -321,7 +323,7 @@ export class PrintStatus {
                 sub: PrintStatus.uploadSub(u),
                 pct: u.pct ?? 0,
                 tone: 'blue',
-                icon: u.pct === null || u.phase === 'verify' ? 'arrow.up' : null,
+                icon: u.phase === 'verify' ? 'magnifyingglass' : u.pct === null ? 'arrow.up' : null,
                 thumb: null,
             })),
         ];
