@@ -17,6 +17,7 @@
   "drive.card_checking": "Checking folders",
   "drive.card_done": "Drive is up to date",
   "drive.card_title": "Syncing with Drive",
+  "drive.card_looking": "Looking for changes…",
   "drive.card_seen": "{n} files seen",
   "drive.asked": "Review requested.",
   "drive.change": "Change folder…",

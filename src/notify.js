@@ -16,11 +16,31 @@ let noticeSink = null;
 /** macOS: los avisos cortos salen como píldora. `fn(title, message, tone)` la muestra y devuelve cuánto dura (ms). */
 export function setNoticeSink(fn) {
     noticeSink = fn;
+    // Los avisos que salieron antes de que el agente armara su estado (ej. «Actualizado a la…» al arrancar).
+    for (const n of pendingNotices.splice(0)) {
+        clearTimeout(n.timer);
+        fn(n.title, n.message, n.tone);
+    }
 }
+
+/** macOS: avisos cortos que llegaron antes de tener dónde mostrarlos como píldora (si nadie la arma, salen por la ventanita). */
+const pendingNotices = [];
 
 export function notify(title, message, tone = 'info', action = null, { image = null } = {}) {
     // Puente en un contenedor/servidor: nadie mira el escritorio; queda en el log.
     if (process.env.HEXPRINT_AGENT_BRIDGE_ONLY === '1') return 0;
+    const short = !action && !image && String(title).length <= 30 && String(message).length <= 42;
+    if (!noticeSink && short && platform() === 'darwin' && progressSupported()) {
+        const entry = { title, message, tone };
+        entry.timer = setTimeout(() => {
+            pendingNotices.splice(pendingNotices.indexOf(entry), 1);
+            showMessage(title, message, tone, null, { image: null });
+        }, 8_000);
+        entry.timer.unref?.();
+        pendingNotices.push(entry);
+
+        return 6_000;
+    }
     // Cortos y sin botón ni foto: caben en la píldora; el resto va a la ventanita (que sí ajusta el alto).
     if (noticeSink && !action && !image && String(title).length <= 30 && String(message).length <= 42) {
         return noticeSink(title, message, tone);

@@ -355,8 +355,11 @@ class Agent {
                 phase: 'drive',
                 pct,
                 title: planned === 0 ? t('drive.card_checking') : t('drive.card_title'),
+                // Revisando no es subir: sin flecha hacia arriba mientras no haya nada que transferir.
+                symbol: 'arrow.triangle.2.circlepath.icloud',
+                icon: pct === null ? 'arrow.triangle.2.circlepath' : null,
                 text: planned === 0
-                    ? t('drive.card_seen', { n: sum('seen') })
+                    ? (sum('seen') > 0 ? t('drive.card_seen', { n: sum('seen') }) : t('drive.card_looking'))
                     : `${processed} de ${planned}${walking ? '+' : ''} archivos${detail}${failed ? ` · ${failed} con error` : ''}${current ? ` · ${current}` : ''}`,
             });
 
