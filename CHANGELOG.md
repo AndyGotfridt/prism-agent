@@ -15,6 +15,13 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+## 1.1.47 (beta) — 2026-12-14
+
+- macOS: «Hay una versión nueva» ya no abre un diálogo con botones: es una píldora del ícono (`PrintStatus.showUpdateAvailable`, 10 min) que al tocarla actualiza (acción `update`). Se anuncia una vez por versión (snooze de 24 h); «Buscar actualizaciones» del menú actualiza directo.
+- macOS: la actualización se ve como una subida: anillo del ícono, píldora y tarjeta en el popup (fase `update` de las tarjetas, símbolo `arrow.down.circle`), con MB bajados, tiempo restante, «Verificando la descarga» y «Reiniciando». Si falla, la tarjeta se va y sale el aviso de error.
+- Inicio de la pantalla local: el aviso ya no repite la URL del taller.
+- Windows y Linux: sin cambios (siguen con la ventanita y el diálogo de antes).
+
 ## 1.1.46 (beta) — 2026-12-14
 
 - macOS: el avance de Drive se ve como una impresión (anillo del ícono, píldora y tarjeta en el popup) en vez de la ventanita aparte.
