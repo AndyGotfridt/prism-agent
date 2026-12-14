@@ -844,6 +844,24 @@ function menuBarRect() {
     return $.NSMakeRect(vf.origin.x + vf.size.width - W - 16, vf.origin.y + vf.size.height - curH - 12, W, curH);
 }
 const rect = menuBarRect();
+/**
+ * Máscara redondeada que se estira con la ventana: la sombra del sistema sigue la forma y no deja puntas en las esquinas.
+ * OJO: en JXA NSImageResizingModeStretch vale 0 (que es «tile»); el modo estirar es 1 y macOS rechaza cualquier otro
+ * (el auxiliar se cae al arrancar), por eso va el número.
+ */
+function roundedMask(radius) {
+    const n = radius * 2 + 2;
+    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(n, n));
+    img.lockFocus;
+    $.NSColor.blackColor.setFill;
+    $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0, 0, n, n), radius, radius).fill;
+    img.unlockFocus;
+    img.capInsets = { top: radius, left: radius, bottom: radius, right: radius };
+    img.resizingMode = 1;
+
+    return img;
+}
+
 const panel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(rect, $.NSWindowStyleMaskBorderless | $.NSWindowStyleMaskNonactivatingPanel, $.NSBackingStoreBuffered, false);
 panel.level = $.NSStatusWindowLevel;
 panel.opaque = false;
@@ -855,9 +873,7 @@ const bg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, W, H));
 bg.material = $.NSVisualEffectMaterialPopover;
 bg.state = $.NSVisualEffectStateActive;
 bg.wantsLayer = true;
-bg.wantsLayer = true;
-bg.layer.cornerRadius = 12;
-bg.layer.masksToBounds = true;
+bg.maskImage = roundedMask(12);
 panel.contentView = bg;
 
 function label(y, h, font, color) {
@@ -1279,9 +1295,7 @@ pillPanel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $.
 const pillBg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, PW, PH));
 pillBg.material = $.NSVisualEffectMaterialPopover;
 pillBg.state = $.NSVisualEffectStateActive;
-pillBg.wantsLayer = true;
-pillBg.layer.cornerRadius = PH / 2;
-pillBg.layer.masksToBounds = true;
+pillBg.maskImage = roundedMask(PH / 2);
 pillPanel.contentView = pillBg;
 function pillText(x, y, w, h, font, color) {
     const l = $.NSTextField.labelWithString($(''));
@@ -1394,9 +1408,7 @@ popupPanel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $
 const popupBg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, UW, 200));
 popupBg.material = $.NSVisualEffectMaterialPopover;
 popupBg.state = $.NSVisualEffectStateActive;
-popupBg.wantsLayer = true;
-popupBg.layer.cornerRadius = 14;
-popupBg.layer.masksToBounds = true;
+popupBg.maskImage = roundedMask(14);
 popupPanel.contentView = popupBg;
 
 let popupData = null; // lo último que mandó el agente
