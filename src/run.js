@@ -842,6 +842,17 @@ class Agent {
         return { live, pill: this.printStatus.pill(), prints: this.printStatus.menu() };
     }
 
+    /** Quién está conectado, para el pie del popup: nombre, iniciales y «taller · computadora». */
+    popupUser() {
+        const name = this.me?.user?.name;
+        if (!name) return null;
+        const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
+        let host = '';
+        try { host = new URL(this.baseUrl).host; } catch { /* sin URL */ }
+
+        return { name, initials, sub: [host, this.me?.device?.name].filter(Boolean).join(' · ') };
+    }
+
     /** Estado completo del ícono (lo que lee el auxiliar): tooltip, ícono, número y menú. */
     trayState() {
         return {
@@ -852,7 +863,7 @@ class Agent {
             menu: this.trayMenu(),
             live: this.printState().live,
             pill: this.printState().pill,
-            popup: this.blocked ? null : this.printStatus.popup(), // click izquierdo sobre el ícono (macOS)
+            popup: this.blocked ? null : { ...this.printStatus.popup(), user: this.popupUser() }, // click izquierdo sobre el ícono (macOS)
         };
     }
 

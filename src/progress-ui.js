@@ -1263,6 +1263,18 @@ function ringImage(size, pct, tone, icon, symbolSize) {
     return img;
 }
 
+/** Círculo índigo con las iniciales de la persona conectada. */
+function avatarImage(size, initials) {
+    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(size, size));
+    img.lockFocus;
+    $.NSColor.colorWithSRGBRedGreenBlueAlpha(0.31, 0.27, 0.9, 1).setFill;
+    $.NSBezierPath.bezierPathWithOvalInRect($.NSMakeRect(0, 0, size, size)).fill;
+    drawCenteredText(initials, size / 2, size / 2, $.NSFont.boldSystemFontOfSize(11), $.NSColor.whiteColor);
+    img.unlockFocus;
+
+    return img;
+}
+
 const liveCache = {};
 function liveImage(live, dark) {
     const key = live.symbol + '|' + live.tone + '|' + live.pct + '|' + dark;
@@ -1525,8 +1537,17 @@ function renderPopup(p) {
     line.titlePosition = $.NSNoTitle;
     line.fillColor = $.NSColor.separatorColor;
     popupBg.addSubview(line);
-    popupButton(14, 12, 140, p.monitor, 'list.bullet', 'popupMonitor:');
     popupButton(UW - 14 - 34, 12, 34, p.settings, 'gearshape', 'popupSettings:', true);
+    popupButton(UW - 14 - 34 - 4 - 34, 12, 34, p.monitor, 'list.bullet', 'popupMonitor:', true);
+    // Quién está conectado: avatar con iniciales, nombre y, debajo, taller y computadora.
+    if (p.user && p.user.name) {
+        const av = $.NSImageView.alloc.initWithFrame($.NSMakeRect(14, 12, 28, 28));
+        av.image = avatarImage(28, p.user.initials || '');
+        popupBg.addSubview(av);
+        const textW = UW - 14 - 34 - 4 - 34 - 8 - 50;
+        popupLabel(50, 25, textW, 15, p.user.name, $.NSFont.boldSystemFontOfSize(12), $.NSColor.labelColor);
+        popupLabel(50, 11, textW, 14, p.user.sub || '', $.NSFont.systemFontOfSize(10.5), $.NSColor.secondaryLabelColor);
+    }
 
     popupBg.frame = $.NSMakeRect(0, 0, UW, H);
     return H;

@@ -172,7 +172,7 @@ export async function main(argv) {
             } else {
                 // Sin servicio: la demo arma su propio estado de impresiones y de avisos cortos (las píldoras).
                 const printStatus = new PrintStatus();
-                const push = () => updateTray({ live: printStatus.live(), pill: printStatus.pill(), popup: printStatus.popup() });
+                const push = () => updateTray({ live: printStatus.live(), pill: printStatus.pill(), popup: { ...printStatus.popup(), user: { name: 'Andy Gotfridt', initials: 'AG', sub: 'taller.hexprint.app · Mi Mac' } } });
                 setNoticeSink((title, text, tone) => {
                     const ms = printStatus.showNotice(title, text, tone);
                     push();
