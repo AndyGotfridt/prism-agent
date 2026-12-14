@@ -2,7 +2,7 @@ import { formatMb, remaining } from './format.js';
 import { log } from './log.js';
 import { openUrl } from './notify.js';
 import { PROFILE } from './profile.js';
-import { askInPopup, hideProgress, progressSupported, showMessage, showProgress } from './progress-ui.js';
+import { askInPopup, hideProgress, progressSupported, showMessage, showProgress, updateTray } from './progress-ui.js';
 import { COMPILED } from './runtime.js';
 import { VERSION } from './version.js';
 
@@ -11,7 +11,7 @@ import { VERSION } from './version.js';
  * → Probar, vía GET /commands) o `hexprint-agent demo [escenario]` en la terminal. Escenarios
  * iguales a App\Services\Agent\AgentDemo::SCENARIOS.
  */
-export const DEMO_SCENARIOS = ['upload', 'ready', 'error', 'pause', 'update', 'all'];
+export const DEMO_SCENARIOS = ['upload', 'ready', 'error', 'pause', 'update', 'cards', 'all'];
 
 /**
  * La demo es sólo para desarrollo: desde el código (`node`/`npm run local:*`) o en un agente con
@@ -34,7 +34,7 @@ const FILE = 'Prueba_Prisma_Agent.gcode.3mf';
  */
 export async function runDemo(scenario, { inboxUrl, tray = NO_TRAY } = {}) {
     if (!progressSupported()) {
-        log('The popup only exists on macOS and Windows');
+        log('The popup only exists on macOS, Windows and Linux with a desktop (python3 + GTK 3)');
         return;
     }
     if (!DEMO_SCENARIOS.includes(scenario)) {
@@ -42,6 +42,7 @@ export async function runDemo(scenario, { inboxUrl, tray = NO_TRAY } = {}) {
     }
     log(`Demo: ${scenario}`);
 
+    // `cards` (anillo, popup con tarjetas y píldora) sólo se corre a pedido: no está en `all`.
     const steps = scenario === 'all' ? ['upload', 'ready', 'error', 'pause', 'update'] : [scenario];
     try {
         for (const step of steps) {
@@ -66,6 +67,30 @@ const STEPS = {
         showProgress({ title: 'Subido, verificando...', text: FILE, pct: null }, { force: true });
         await sleep(2500);
         hideProgress();
+        tray.restore();
+    },
+
+    /** El anillo del ícono, la píldora y el popup con tarjetas (click en el ícono; en Ubuntu, «Ver actividad»), con datos de mentira. */
+    async cards(inboxUrl, tray) {
+        const card = (title, sub, pct, tone, icon = null) => ({ action: 'open_inbox', title, sub, pct, tone, icon, thumb: null });
+        for (let pct = 0; pct <= 100; pct += 4) {
+            const rows = [card('Llavero · A1 Mini', `Quedan ${Math.max(1, Math.round((100 - pct) * 0.6))} min`, pct, 'yellow'), card(FILE, 'Subiendo a HexPrint', Math.min(100, pct * 2), 'blue')];
+            updateTray({
+                status: `Demo · ${pct}%`,
+                icon: 'busy',
+                live: { symbol: 'printer.fill', tone: 'yellow', pct, label: `${pct}%` },
+                pill: { id: 'demo-pill', printer: null, symbol: 'printer.fill', action: 'open_inbox', title: 'Imprimiendo', sub: 'Llavero · A1 Mini', pct, tone: 'yellow', icon: null, until: null },
+                popup: { title: 'Imprimiendo ahora', sub: `2 en curso · ${pct}%`, pct, tone: 'yellow', icon: null, items: rows, more: 0, moreLabel: '', monitor: 'Ver cola', settings: 'Ajustes' },
+            });
+            await sleep(300);
+        }
+        updateTray({
+            status: 'Demo · terminó',
+            live: null,
+            pill: { id: 'demo-done', printer: null, symbol: 'printer.fill', action: 'open_inbox', title: 'Impresión terminada', sub: 'Llavero · A1 Mini', pct: 100, tone: 'green', icon: 'checkmark', until: Date.now() + 6000 },
+        });
+        await sleep(7000);
+        updateTray({ live: null, pill: null, popup: null });
         tray.restore();
     },
 
