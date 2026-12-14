@@ -19,6 +19,8 @@ import { CHANNELS, updateChannel, writePrefs } from './prefs.js';
 import { WINDOWS_LOG, installWindows, restartWindows, startWindows, uninstallWindows } from './windows-service.js';
 import { canSelfUpdate, changeVerb, installUpdate, wantsChange } from './updater.js';
 import { DEMO_ENABLED, DEMO_SCENARIOS, runDemo } from './demo.js';
+import { setNoticeSink } from './notify.js';
+import { PrintStatus } from './print-status.js';
 import { formatMb, remaining } from './format.js';
 import { startTray, stopTray, updateTray, useRunningHelper } from './progress-ui.js';
 import { otherAgentPid, STATE_DIR } from './state.js';
@@ -163,13 +165,30 @@ export async function main(argv) {
             // Con el servicio corriendo, su auxiliar ya está abierto y lee el mismo estado (y el
             // ícono es suyo: no se toca). Si no, la demo levanta su propio ícono mientras dura.
             let tray;
+            let ctx = null;
             if (otherAgentPid()) {
                 useRunningHelper();
+                console.log('El agente está corriendo: se ve la ventanita vieja. Para ver las píldoras nuevas cerralo, o usá Probar en Mi perfil.');
             } else {
-                startTray({ status: 'Demo', icon: 'idle', menu: [{ label: 'Demo de HexPrint Agent', disabled: true }] }, () => {});
+                // Sin servicio: la demo arma su propio estado de impresiones y de avisos cortos (las píldoras).
+                const printStatus = new PrintStatus();
+                const push = () => updateTray({ live: printStatus.live(), pill: printStatus.pill(), popup: printStatus.popup() });
+                setNoticeSink((title, text, tone) => {
+                    const ms = printStatus.showNotice(title, text, tone);
+                    push();
+                    setTimeout(push, ms + 500).unref?.();
+
+                    return ms;
+                });
+                ctx = { printStatus, refresh: push };
+                startTray({ status: 'Demo', icon: 'idle', menu: [{ label: 'Demo de HexPrint Agent', disabled: true }] }, (action) => {
+                    if (action.startsWith('print:')) printStatus.acknowledge(Number(action.slice(6)) || action.slice(6));
+                    else if (action.startsWith('ack:')) printStatus.acknowledge(Number(action.slice(4)) || action.slice(4));
+                    push();
+                });
                 tray = { set: (status, icon) => updateTray({ status, icon, menu: [{ label: status, disabled: true }] }), restore: () => updateTray({ status: 'Demo', icon: 'idle' }) };
             }
-            await runDemo(scenario, { inboxUrl: local?.url ? `${local.url.replace(/\/+$/, '')}/models/inbox` : undefined, tray });
+            await runDemo(scenario, { inboxUrl: local?.url ? `${local.url.replace(/\/+$/, '')}/models/inbox` : undefined, tray, ctx });
             stopTray();
             process.exit(0); // el timer del sondeo de respuestas no deja terminar solo
         }

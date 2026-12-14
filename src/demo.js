@@ -76,14 +76,14 @@ const STEPS = {
 
     async error(inboxUrl, tray) {
         tray.set('No se pudo subir (prueba)', 'error');
-        showMessage('No se pudo subir', `${FILE}: el archivo no es un 3MF sliceado (prueba)`, 'error');
+        notify('No se pudo subir', 'No es un 3MF sliceado (prueba)', 'error');
         await sleep(10_500);
         tray.restore();
     },
 
     async pause(inboxUrl, tray) {
         tray.set('Pausado · 1 en espera (prueba)', 'paused');
-        showMessage('Sincronización en pausa (prueba)', 'Mirá el ícono: dos barritas.');
+        notify('Sincronización en pausa', 'Mirá el ícono: dos barritas.');
         await sleep(6_500);
         tray.restore();
     },
