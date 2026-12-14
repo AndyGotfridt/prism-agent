@@ -844,6 +844,20 @@ function menuBarRect() {
     return $.NSMakeRect(vf.origin.x + vf.size.width - W - 16, vf.origin.y + vf.size.height - curH - 12, W, curH);
 }
 const rect = menuBarRect();
+/** Máscara redondeada que se estira con la ventana: la sombra del sistema sigue la forma y no deja puntas en las esquinas. */
+function roundedMask(radius) {
+    const n = radius * 2 + 2;
+    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(n, n));
+    img.lockFocus;
+    $.NSColor.blackColor.setFill;
+    $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0, 0, n, n), radius, radius).fill;
+    img.unlockFocus;
+    img.capInsets = { top: radius, left: radius, bottom: radius, right: radius };
+    img.resizingMode = $.NSImageResizingModeStretch;
+
+    return img;
+}
+
 const panel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(rect, $.NSWindowStyleMaskBorderless | $.NSWindowStyleMaskNonactivatingPanel, $.NSBackingStoreBuffered, false);
 panel.level = $.NSStatusWindowLevel;
 panel.opaque = false;
@@ -855,8 +869,7 @@ const bg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, W, H));
 bg.material = $.NSVisualEffectMaterialPopover;
 bg.state = $.NSVisualEffectStateActive;
 bg.wantsLayer = true;
-bg.layer.cornerRadius = 12;
-bg.layer.masksToBounds = true;
+bg.maskImage = roundedMask(12);
 panel.contentView = bg;
 
 function label(y, h, font, color) {
@@ -1397,9 +1410,7 @@ popupPanel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $
 const popupBg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, UW, 200));
 popupBg.material = $.NSVisualEffectMaterialPopover;
 popupBg.state = $.NSVisualEffectStateActive;
-popupBg.wantsLayer = true;
-popupBg.layer.cornerRadius = 14;
-popupBg.layer.masksToBounds = true;
+popupBg.maskImage = roundedMask(14);
 popupPanel.contentView = popupBg;
 
 let popupData = null; // lo último que mandó el agente
@@ -1541,6 +1552,7 @@ function placePopup(h) {
     const scr = (win.screen && !win.screen.isNil() ? win.screen : $.NSScreen.screens.objectAtIndex(0)).visibleFrame;
     const x = Math.max(scr.origin.x + 8, Math.min(f.origin.x + f.size.width / 2 - UW / 2, scr.origin.x + scr.size.width - UW - 8));
     popupPanel.setFrameDisplay($.NSMakeRect(x, f.origin.y - h - 6, UW, h), true);
+    popupPanel.invalidateShadow;
 }
 
 function showPopup() {
