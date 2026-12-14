@@ -1845,7 +1845,13 @@ class Agent {
                 if (item.status === 'failed') {
                     this.trackRecent(name, { status: 'failed', url: item.url ?? result.url ?? null });
                     warn(`${name}: analysis failed: ${item.error ?? 'unknown error'}`);
-                    this.announce('No se pudo analizar', `${name}: ${item.error ?? 'error'}`, 'error');
+                    // Un proyecto de 3MF sin G-code (no está sliceado): título propio y con qué hacer, no un error genérico.
+                    const notSliced = /sliceado|g-?code/i.test(item.error ?? '');
+                    this.announce(
+                        notSliced ? 'El archivo no está sliceado' : 'No se pudo analizar',
+                        notSliced ? `${name} es un proyecto sin G-code. Slicealo en el slicer y exportalo con Exportar archivo de placa sliceado.` : `${name}: ${item.error ?? 'error'}`,
+                        'error',
+                    );
                     return;
                 }
                 log(`${name}: ready for review (#${result.item_id})`);
