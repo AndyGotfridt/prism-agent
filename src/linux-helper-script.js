@@ -160,6 +160,9 @@ def draw_icon(cr, cx, cy, r, icon, col):
     elif icon == 'arrow.up':
         cr.move_to(cx, cy + k); cr.line_to(cx, cy - k); cr.stroke()
         cr.move_to(cx - k * 0.8, cy - k * 0.2); cr.line_to(cx, cy - k); cr.line_to(cx + k * 0.8, cy - k * 0.2); cr.stroke()
+    elif icon == 'magnifyingglass':
+        cr.arc(cx - k * 0.15, cy - k * 0.15, k * 0.7, 0, 2 * math.pi); cr.stroke()
+        cr.move_to(cx + k * 0.38, cy + k * 0.38); cr.line_to(cx + k, cy + k); cr.stroke()
     elif icon == 'pause.fill':
         cr.rectangle(cx - k * 0.7, cy - k, k * 0.55, k * 2); cr.rectangle(cx + k * 0.15, cy - k, k * 0.55, k * 2); cr.fill()
     elif icon == 'exclamationmark':

@@ -910,7 +910,7 @@ function New-RoundPath($w, $h, $r) {
 }
 
 function Get-GlyphChar($sym) {
-    $code = switch ($sym) { 'checkmark' { 0xE73E } 'arrow.up' { 0xE74A } 'pause.fill' { 0xE769 } 'exclamationmark' { 0xE7BA } 'xmark' { 0xE711 } default { 0xE749 } }
+    $code = switch ($sym) { 'checkmark' { 0xE73E } 'arrow.up' { 0xE74A } 'magnifyingglass' { 0xE721 } 'pause.fill' { 0xE769 } 'exclamationmark' { 0xE7BA } 'xmark' { 0xE711 } default { 0xE749 } }
     return [string][char]$code
 }
 
