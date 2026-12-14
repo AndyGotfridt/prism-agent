@@ -129,16 +129,16 @@ export class PrintStatus {
      * Una subida en curso. `phase`: `hash` (preparando, sin porcentaje), `send` (subiendo, con `pct`) o `verify` (ya subido,
      * el servidor lo analiza). `queued` = cuántas más esperan.
      */
-    uploadProgress(name, { phase = 'send', pct = null, queued = 0 } = {}, now = Date.now()) {
+    uploadProgress(name, { phase = 'send', pct = null, queued = 0, title = null, text = null } = {}, now = Date.now()) {
         const before = this.uploads.get(name);
-        this.uploads.set(name, { name, phase, pct: pct === null ? null : Math.max(0, Math.min(100, Math.round(pct))), queued, status: 'running', at: before?.at ?? now, touched: now, doneAt: null });
+        this.uploads.set(name, { name, phase, pct: pct === null ? null : Math.max(0, Math.min(100, Math.round(pct))), queued, title, text, status: 'running', at: before?.at ?? now, touched: now, doneAt: null });
     }
 
     /** Terminó (con `ok`, queda un aviso verde unos segundos) o se descartó (sin `ok`, ya hay otro aviso: ej. un error). */
-    uploadEnd(name, ok = false, now = Date.now()) {
+    uploadEnd(name, ok = false, now = Date.now(), { title = null, text = null } = {}) {
         const upload = this.uploads.get(name);
         if (!upload) return;
-        if (ok) this.uploads.set(name, { ...upload, status: 'done', pct: 100, doneAt: now });
+        if (ok) this.uploads.set(name, { ...upload, status: 'done', pct: 100, doneAt: now, title: title ?? upload.title, text: text ?? upload.text });
         else this.uploads.delete(name);
     }
 
@@ -155,7 +155,14 @@ export class PrintStatus {
         return this.liveUploads(now).filter((u) => u.status === 'running');
     }
 
+    /** Lo que se lee como título de una subida: su nombre, o el de lo que sea (Drive pone el suyo). */
+    static uploadName(u) {
+        return u.title ?? u.name;
+    }
+
     static uploadSub(u) {
+        if (u.phase === 'drive') return u.text ?? '';
+
         return u.phase === 'hash' ? t('upload.preparing') : u.phase === 'verify' ? t('upload.verifying') : t('upload.sending');
     }
 
@@ -173,8 +180,8 @@ export class PrintStatus {
             printer: null,
             symbol: 'icloud.and.arrow.up',
             action: 'open_inbox',
-            title: done ? t('upload.done') : u.phase === 'verify' ? t('upload.title_verifying') : u.phase === 'hash' ? t('upload.title_preparing') : t('upload.title'),
-            sub: `${u.name}${more}`,
+            title: u.phase === 'drive' ? (u.title ?? t('drive.card_title')) : done ? t('upload.done') : u.phase === 'verify' ? t('upload.title_verifying') : u.phase === 'hash' ? t('upload.title_preparing') : t('upload.title'),
+            sub: u.phase === 'drive' ? (u.text ?? '') : `${u.name}${more}`,
             pct: u.pct ?? 0,
             tone: done ? 'green' : 'blue',
             icon: done ? 'checkmark' : u.pct === null || u.phase === 'verify' ? 'arrow.up' : null,
@@ -259,8 +266,8 @@ export class PrintStatus {
             const sure = uploads.some((u) => u.pct !== null && u.phase !== 'verify');
 
             return {
-                title: t('upload.menu_title'),
-                sub: uploads.length > 1 ? t('upload.total', { count: uploads.length, pct }) : uploads[0].name,
+                title: uploads.every((u) => u.phase === 'drive') ? t('drive.card_title') : t('upload.menu_title'),
+                sub: uploads.length > 1 ? t('upload.total', { count: uploads.length, pct }) : uploads[0].phase === 'drive' ? (uploads[0].text ?? '') : uploads[0].name,
                 pct: sure ? pct : 0,
                 tone: 'blue',
                 icon: sure ? null : 'arrow.up',
@@ -310,7 +317,7 @@ export class PrintStatus {
             })),
             ...uploads.map((u) => ({
                 action: 'open_inbox',
-                title: u.name,
+                title: PrintStatus.uploadName(u),
                 sub: PrintStatus.uploadSub(u),
                 pct: u.pct ?? 0,
                 tone: 'blue',
@@ -344,7 +351,7 @@ export class PrintStatus {
             ...(uploads.length > 0
                 ? [
                     { label: t('upload.menu_title'), disabled: true },
-                    ...uploads.map((u) => ({ id: 'open_inbox', label: `${u.pct === null || u.phase === 'verify' ? '' : `${u.pct}% · `}${u.name} · ${PrintStatus.uploadSub(u)}`, icon: 'upload' })),
+                    ...uploads.map((u) => ({ id: 'open_inbox', label: `${u.pct === null || u.phase === 'verify' ? '' : `${u.pct}% · `}${PrintStatus.uploadName(u)} · ${PrintStatus.uploadSub(u)}`, icon: 'upload' })),
                 ]
                 : []),
         ];

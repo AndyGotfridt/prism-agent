@@ -50,6 +50,8 @@ const THUMBS_DIR = join(STATE_DIR, 'print-thumbs');
 const THUMBS_KEEP = 24;
 /** En macOS las subidas se muestran como las impresiones (anillo en la barra, aviso en píldora, tarjeta en el popup). */
 const UPLOAD_CARDS = process.platform === 'darwin';
+/** Clave de la tarjeta de Drive entre las subidas (anillo del ícono, píldora y popup, como una impresión). */
+const DRIVE_CARD = 'drive:sync';
 // Una respuesta a un aviso que no se pudo mandar (sin conexión) se reintenta hasta este tiempo.
 const RESPONSE_MAX_AGE_MS = 10 * 60_000;
 const RECENT_KEYS = { uploading: 'tray.recent_uploading', verifying: 'tray.recent_verifying', ready: 'tray.recent_ready', failed: 'tray.recent_failed', duplicate: 'tray.recent_duplicate', error: 'tray.recent_error' };
@@ -293,14 +295,31 @@ class Agent {
             failed > 0 ? `${failed} con error (se reintenta solo)` : null,
         ].filter(Boolean);
         this.driveSyncPopup = false;
+        // En macOS, lo bueno queda unos segundos en verde en la misma tarjeta; un error sigue siendo un aviso aparte.
+        if (UPLOAD_CARDS && failed === 0) {
+            this.finishDriveCard(t('drive.card_done'), parts.join(' · '));
+
+            return;
+        }
         showMessage(failed > 0 ? 'Drive: terminó con errores' : 'Drive al día', parts.join(' · '), failed > 0 ? 'error' : 'info');
+    }
+
+    /** La tarjeta de Drive termina en verde unos segundos con el resultado. */
+    finishDriveCard(title, text) {
+        this.printStatus.uploadProgress(DRIVE_CARD, { phase: 'drive', pct: 100, title, text, queued: 0 });
+        this.printStatus.uploadEnd(DRIVE_CARD, true, Date.now(), { title, text });
+        this.uploadTrayAt = Date.now();
+        this.refreshTray();
     }
 
     /** Ventanita con el avance de Drive (suma de las carpetas que están sincronizando). */
     showDriveProgress() {
         const all = Object.values(this.driveSync.progress());
         if (this.driveSyncText === null || all.length === 0 || this.driveSyncDismissed || !readPrefs().drive_progress_popup) {
-            if (this.driveSyncPopup) hideProgress();
+            if (this.driveSyncPopup) {
+                if (UPLOAD_CARDS) this.endUploadCard(DRIVE_CARD);
+                else hideProgress();
+            }
             this.driveSyncPopup = false;
 
             return;
@@ -312,6 +331,27 @@ class Agent {
         const failed = sum('failed');
         const current = all.find((p) => p.current)?.current;
         this.driveSyncPopup = true;
+        if (UPLOAD_CARDS) {
+            // macOS: como una impresión: el anillo del ícono, la píldora y una tarjeta en el popup (sin ventanita aparte).
+            if (planned === 0 && !walking) {
+                this.finishDriveCard(t('drive.card_done'), t('drive.card_seen', { n: sum('seen') }));
+
+                return;
+            }
+            const only = all.length === 1 ? all[0] : null;
+            const pct = planned === 0 ? null : (only?.pct ?? Math.floor((processed / planned) * 100));
+            const detail = only?.detail ? ` · ${only.detail}` : '';
+            this.uploadCard(DRIVE_CARD, {
+                phase: 'drive',
+                pct,
+                title: planned === 0 ? t('drive.card_checking') : t('drive.card_title'),
+                text: planned === 0
+                    ? t('drive.card_seen', { n: sum('seen') })
+                    : `${processed} de ${planned}${walking ? '+' : ''} archivos${detail}${failed ? ` · ${failed} con error` : ''}${current ? ` · ${current}` : ''}`,
+            });
+
+            return;
+        }
         if (planned === 0) {
             showProgress({ kind: 'drive', title: walking ? 'Drive: revisando carpetas…' : 'Drive: todo al día', text: `${sum('seen')} archivos vistos`, pct: null });
 
