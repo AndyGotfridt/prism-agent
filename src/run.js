@@ -48,8 +48,8 @@ const ALERTS_DIR = join(STATE_DIR, 'alerts');
 const ALERT_IMAGES_KEEP = 10;
 const THUMBS_DIR = join(STATE_DIR, 'print-thumbs');
 const THUMBS_KEEP = 24;
-/** En macOS y Windows las subidas se muestran como las impresiones (anillo en la barra, aviso en píldora, tarjeta en el popup). */
-const UPLOAD_CARDS = process.platform === 'darwin' || process.platform === 'win32';
+/** En macOS, Windows y Linux las subidas se muestran como las impresiones (anillo en la barra, aviso en píldora, tarjeta en el popup). */
+const UPLOAD_CARDS = process.platform === 'darwin' || process.platform === 'win32' || process.platform === 'linux';
 /** Clave de la tarjeta de Drive entre las subidas (anillo del ícono, píldora y popup, como una impresión). */
 const DRIVE_CARD = 'drive:sync';
 // Una respuesta a un aviso que no se pudo mandar (sin conexión) se reintenta hasta este tiempo.

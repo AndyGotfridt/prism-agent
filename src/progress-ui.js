@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { platform, release } from 'node:os';
@@ -7,6 +7,7 @@ import { ensureDir } from './fs-util.js';
 import { warn } from './log.js';
 import { APP_TITLE } from './profile.js';
 import { STATE_DIR } from './state.js';
+import { LINUX_SCRIPT } from './linux-helper-script.js';
 import { TRAY_ICON_ICO_BASE64 } from './tray-icon.js';
 
 /**
@@ -56,7 +57,28 @@ export function useRunningHelper() {
     spawnHelper = false;
 }
 
-export const progressSupported = () => platform() === 'win32' || platform() === 'darwin';
+let linuxUi = null;
+
+/**
+ * Linux: el auxiliar necesita pantalla y Python 3 con GTK 3 (viene con Ubuntu, Mint y Fedora; en un servidor sin pantalla no hay
+ * nada que mostrar y el agente sigue sólo con el log). Se averigua una vez.
+ */
+function linuxUiReady() {
+    if (linuxUi !== null) return linuxUi;
+    linuxUi = false;
+    if (process.env.HEXPRINT_AGENT_BRIDGE_ONLY === '1' || !(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) return false;
+    try {
+        const probe = "import gi; gi.require_version('Gtk','3.0'); gi.require_version('Gdk','3.0'); from gi.repository import Gtk, Gdk, GdkPixbuf, Gio; import cairo";
+        linuxUi = spawnSync('python3', ['-c', probe], { stdio: 'ignore', timeout: 10_000 }).status === 0;
+    } catch {
+        linuxUi = false;
+    }
+    if (!linuxUi) warn('Linux desktop UI unavailable: it needs python3 with GTK 3 (python3-gi, gir1.2-gtk-3.0) and a display');
+
+    return linuxUi;
+}
+
+export const progressSupported = () => platform() === 'win32' || platform() === 'darwin' || (platform() === 'linux' && linuxUiReady());
 
 /**
  * ¿El auxiliar de la bandeja está vivo? Si cayó (en alguna Mac macOS lo mata), un aviso por su ventanita no se vería nunca:
@@ -403,6 +425,19 @@ function windowsModernScript() {
     return file;
 }
 
+/** Deja el auxiliar de Linux (Python) en la carpeta de estado y devuelve su ruta. */
+function linuxHelperScript() {
+    const file = join(STATE_DIR, 'tray-helper.py');
+    try {
+        if (readFileSync(file, 'utf8') === LINUX_SCRIPT) return file;
+    } catch {
+        // no existe todavía
+    }
+    ensureDir(STATE_DIR);
+    writeFileSync(file, LINUX_SCRIPT, 'utf8');
+    return file;
+}
+
 /** Las últimas líneas de tray-helper.log en una sola línea (vacío si no hay nada: el auxiliar cayó sin poder escribir). */
 function helperLogTail() {
     try {
@@ -440,6 +475,10 @@ function ensureHelper() {
                 '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden',
                 '-File', windowsHelperScript(),
             ], { env, stdio: 'ignore', windowsHide: false });
+        } else if (platform() === 'linux') {
+            // Con XWayland (DISPLAY) se fuerza X11: en Wayland puro una ventana no puede ubicarse sola.
+            if (process.env.DISPLAY) env.GDK_BACKEND = 'x11';
+            helper = spawn('python3', [linuxHelperScript()], { env, stdio: ['ignore', 'ignore', helperLogFd()] });
         } else {
             // El error con que cae el auxiliar (si cae) queda en tray-helper.log: sin terminal no se vería.
             helper = spawn('osascript', ['-l', 'JavaScript', '-e', MAC_SCRIPT], { env, stdio: ['ignore', 'ignore', helperLogFd()] });
