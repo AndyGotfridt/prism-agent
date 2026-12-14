@@ -48,8 +48,8 @@ const ALERTS_DIR = join(STATE_DIR, 'alerts');
 const ALERT_IMAGES_KEEP = 10;
 const THUMBS_DIR = join(STATE_DIR, 'print-thumbs');
 const THUMBS_KEEP = 24;
-/** En macOS las subidas se muestran como las impresiones (anillo en la barra, aviso en píldora, tarjeta en el popup). */
-const UPLOAD_CARDS = process.platform === 'darwin';
+/** En macOS y Windows las subidas se muestran como las impresiones (anillo en la barra, aviso en píldora, tarjeta en el popup). */
+const UPLOAD_CARDS = process.platform === 'darwin' || process.platform === 'win32';
 /** Clave de la tarjeta de Drive entre las subidas (anillo del ícono, píldora y popup, como una impresión). */
 const DRIVE_CARD = 'drive:sync';
 // Una respuesta a un aviso que no se pudo mandar (sin conexión) se reintenta hasta este tiempo.
@@ -295,7 +295,7 @@ class Agent {
             failed > 0 ? `${failed} con error (se reintenta solo)` : null,
         ].filter(Boolean);
         this.driveSyncPopup = false;
-        // En macOS, lo bueno queda unos segundos en verde en la misma tarjeta; un error sigue siendo un aviso aparte.
+        // En macOS y Windows, lo bueno queda unos segundos en verde en la misma tarjeta; un error sigue siendo un aviso aparte.
         if (UPLOAD_CARDS && failed === 0) {
             this.finishDriveCard(t('drive.card_done'), parts.join(' · '));
 
@@ -332,7 +332,7 @@ class Agent {
         const current = all.find((p) => p.current)?.current;
         this.driveSyncPopup = true;
         if (UPLOAD_CARDS) {
-            // macOS: como una impresión: el anillo del ícono, la píldora y una tarjeta en el popup (sin ventanita aparte).
+            // macOS y Windows: como una impresión: el anillo del ícono, la píldora y una tarjeta en el popup (sin ventanita aparte).
             if (planned === 0 && !walking) {
                 this.finishDriveCard(t('drive.card_done'), t('drive.card_seen', { n: sum('seen') }));
 

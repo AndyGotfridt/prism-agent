@@ -389,6 +389,20 @@ function windowsHelperScript() {
     return file;
 }
 
+/** Deja el estilo nuevo de Windows en la carpeta de estado (mismo BOM UTF-8 que el auxiliar) y devuelve su ruta. */
+function windowsModernScript() {
+    const file = join(STATE_DIR, 'tray-modern.ps1');
+    const content = '\uFEFF' + WINDOWS_MODERN_SCRIPT;
+    try {
+        if (readFileSync(file, 'utf8') === content) return file;
+    } catch {
+        // no existe todavía
+    }
+    ensureDir(STATE_DIR);
+    writeFileSync(file, content, 'utf8');
+    return file;
+}
+
 /** Las últimas líneas de tray-helper.log en una sola línea (vacío si no hay nada: el auxiliar cayó sin poder escribir). */
 function helperLogTail() {
     try {
@@ -418,6 +432,7 @@ function ensureHelper() {
     try {
         const env = { ...process.env, PA_STATE: STATE, PA_RESPONSE: RESPONSE, PA_TRAY: TRAY, PA_TRAY_ACTION: TRAY_ACTION, PA_ICON: TRAY_ICON_ICO_BASE64, PA_OWNER: String(process.pid), PA_LOG: HELPER_LOG };
         if (platform() === 'win32') {
+            env.PA_MODERN = windowsModernScript();
             // Por archivo y no con -EncodedCommand: el script en base64 pasa de los 32.767
             // caracteres que admite la línea de comandos de Windows (CreateProcess falla y no
             // aparecen ni la ventanita ni el ícono de la bandeja).
@@ -607,10 +622,22 @@ $ni.Add_MouseDoubleClick({ if ($script:trayFirst) { Send-TrayAction $script:tray
 
 function New-Brush($r, $g, $b) { return New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb($r, $g, $b)) }
 
+# Color de cada tono del estado (el mismo vocabulario que usa macOS).
+function Get-LiveColor($tone) {
+    switch ([string]$tone) {
+        'blue' { return [Drawing.Color]::FromArgb(59, 130, 246) }
+        'green' { return [Drawing.Color]::FromArgb(22, 163, 74) }
+        'red' { return [Drawing.Color]::FromArgb(220, 38, 38) }
+        'orange' { return [Drawing.Color]::FromArgb(249, 115, 22) }
+        'yellow' { return [Drawing.Color]::FromArgb(234, 179, 8) }
+        default { return [Drawing.Color]::FromArgb(107, 114, 128) }
+    }
+}
+
 # El ícono se dibuja entero en vectores (espacio de 32x32, como public/favicon.svg) al tamaño que
 # pide la bandeja. Antes se partía de $baseIcon.ToBitmap(): con el ICO de entradas PNG sale ruido
 # (puntitos de colores) y encima se pintaba en 16 px fijos aunque la pantalla pida más.
-function Get-TrayIcon($state, $badge, $frame) {
+function Get-TrayIcon($state, $badge, $frame, $live) {
     $size = [Windows.Forms.SystemInformation]::SmallIconSize.Width
     if ($size -lt 16) { $size = 16 }
     $bmp = New-Object Drawing.Bitmap($size, $size, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -635,7 +662,18 @@ function Get-TrayIcon($state, $badge, $frame) {
     $g.DrawLines($pen, [Drawing.PointF[]]@((New-Object Drawing.PointF(7, 10.5)), (New-Object Drawing.PointF(16, 15)), (New-Object Drawing.PointF(25, 10.5))))
     $g.DrawLine($pen, 16, 15, 16, 26)
 
-    if ($state -eq 'paused') {
+    if ($live -and $state -ne 'paused' -and $state -ne 'error') {
+        # Una impresión o subida en curso: anillo con su avance (como en macOS); sin porcentaje, un arco que gira.
+        $g.FillEllipse((New-Brush 255 255 255), 12, 12, 20, 20)
+        $track = New-Object Drawing.Pen([Drawing.Color]::FromArgb(209, 213, 219), 3.4)
+        $g.DrawEllipse($track, 15, 15, 14, 14)
+        $ring = New-Object Drawing.Pen((Get-LiveColor $live.tone), 3.4)
+        $ring.StartCap = 'Round'; $ring.EndCap = 'Round'
+        $lp = 0.0
+        if ($live.pct -ne $null) { $lp = [double]$live.pct }
+        if ($lp -gt 0) { $g.DrawArc($ring, 15, 15, 14, 14, -90, [single][Math]::Max(10.0, [Math]::Min(360.0, 3.6 * $lp))) }
+        else { $g.DrawArc($ring, 15, 15, 14, 14, ($frame * 45), 100) }
+    } elseif ($state -eq 'paused') {
         # Pausa: disco ámbar con dos barras blancas, abajo a la derecha.
         $g.FillEllipse((New-Brush 255 255 255), 13, 13, 19, 19)
         $g.FillEllipse((New-Brush 245 158 11), 14.5, 14.5, 16, 16)
@@ -715,10 +753,14 @@ function Update-Tray($t, $alive) {
     $ni.Text = if ($tip.Length -gt 63) { $tip.Substring(0, 62) + [char]0x2026 } else { $tip }
     $state = if ($t.icon) { [string]$t.icon } else { 'idle' }
     $badge = if ($t.badge) { [int]$t.badge } else { 0 }
-    if ($state -eq 'busy') { $script:spin = ($script:spin + 1) % 8 } else { $script:spin = 0 }
-    $iconKey = "$state|$badge|$($script:spin)"
+    $live = $null
+    $liveKey = ''
+    if ($script:modern -and $t.live) { $live = $t.live; $liveKey = "$($live.tone)|$([int]([double]$live.pct / 5))" }
+    $spins = ($state -eq 'busy') -or ($live -and -not [int]$live.pct)
+    if ($spins) { $script:spin = ($script:spin + 1) % 8 } else { $script:spin = 0 }
+    $iconKey = "$state|$badge|$($script:spin)|$liveKey"
     if ($iconKey -ne $script:trayIconState) {
-        if (-not $script:iconCache.ContainsKey($iconKey)) { $script:iconCache[$iconKey] = Get-TrayIcon $state $badge $script:spin }
+        if (-not $script:iconCache.ContainsKey($iconKey)) { $script:iconCache[$iconKey] = Get-TrayIcon $state $badge $script:spin $live }
         $ni.Icon = $script:iconCache[$iconKey]
         $script:trayIconState = $iconKey
     }
@@ -748,6 +790,7 @@ $timer.Add_Tick({
     $trayAlive = $fresh
     # Un error armando el menú no puede tirar abajo el auxiliar (se iría el ícono y la ventanita).
     try { Update-Tray $t $trayAlive } catch { }
+    if ($script:modern -and $trayAlive) { try { Update-Modern $t } catch { } }
 
     $s = $null
     if (Test-Path $path) { try { $s = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { return } }
@@ -782,8 +825,307 @@ $timer.Add_Tick({
     }
     if (-not $f.Visible) { $f.Show() }
 })
+# El estilo nuevo (popup con tarjetas, anillo y píldora) va en otro archivo: si falla al cargar, queda el de siempre.
+$script:modern = $false
+if ($env:PA_MODERN -and (Test-Path $env:PA_MODERN)) {
+    try { . $env:PA_MODERN; $script:modern = $true } catch { try { Add-Content -Path $env:PA_LOG -Value ('modern-ui: ' + $_.Exception.Message) } catch { } }
+}
 $timer.Start()
 [Windows.Forms.Application]::Run($ctx)
+`;
+
+/** Estilo de las impresiones en Windows (anillo, popup con tarjetas, píldora). Va aparte para que un error acá no tire abajo el ícono. */
+const WINDOWS_MODERN_SCRIPT = String.raw`
+# Estilo de las impresiones en Windows: anillo en el icono, popup con tarjetas (click izquierdo) y pildora.
+# Solo ASCII: el binario pasa este texto por bun --minify. Se carga desde el auxiliar con try/catch: si algo
+# falla aca, el icono y el menu de siempre siguen andando.
+$global:pm_dark = $false
+try { $global:pm_dark = ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).AppsUseLightTheme -eq 0) } catch { }
+function New-Rgb($r, $g, $b) { return [Drawing.Color]::FromArgb($r, $g, $b) }
+if ($global:pm_dark) {
+    $global:pm_bg = New-Rgb 32 33 36; $global:pm_card = New-Rgb 46 48 52; $global:pm_text = New-Rgb 243 244 246
+    $global:pm_sub = New-Rgb 156 163 175; $global:pm_line = New-Rgb 68 70 75; $global:pm_track = New-Rgb 75 78 84
+} else {
+    $global:pm_bg = New-Rgb 255 255 255; $global:pm_card = New-Rgb 243 244 246; $global:pm_text = New-Rgb 17 24 39
+    $global:pm_sub = New-Rgb 107 114 128; $global:pm_line = New-Rgb 209 213 219; $global:pm_track = New-Rgb 222 225 230
+}
+$global:pm_w = 360
+$global:pm_fHead = New-Object Drawing.Font('Segoe UI Semibold', 11)
+$global:pm_fTitle = New-Object Drawing.Font('Segoe UI Semibold', 10)
+$global:pm_fSub = New-Object Drawing.Font('Segoe UI', 9)
+$global:pm_fSmall = New-Object Drawing.Font('Segoe UI Semibold', 8)
+$global:pm_fGlyph = $null
+if ($script:glyphFont) { $global:pm_fGlyph = New-Object Drawing.Font($script:glyphFont.FontFamily, 11, [Drawing.FontStyle]::Regular, [Drawing.GraphicsUnit]::Point) }
+$global:pm_sf = New-Object Drawing.StringFormat
+$global:pm_sf.Trimming = 'EllipsisCharacter'; $global:pm_sf.FormatFlags = 'NoWrap'
+$global:pm_key = ''; $global:pm_popup = $null; $global:pm_hiddenAt = 0
+$global:pm_pillKey = ''; $global:pm_pillDismissed = ''
+
+function New-RoundPath($w, $h, $r) {
+    $gp = New-Object Drawing.Drawing2D.GraphicsPath
+    $d = $r * 2
+    $gp.AddArc(0, 0, $d, $d, 180, 90); $gp.AddArc(($w - $d), 0, $d, $d, 270, 90)
+    $gp.AddArc(($w - $d), ($h - $d), $d, $d, 0, 90); $gp.AddArc(0, ($h - $d), $d, $d, 90, 90)
+    $gp.CloseFigure()
+    return $gp
+}
+
+function Get-GlyphChar($sym) {
+    $code = switch ($sym) { 'checkmark' { 0xE73E } 'arrow.up' { 0xE74A } 'pause.fill' { 0xE769 } 'exclamationmark' { 0xE7BA } 'xmark' { 0xE711 } default { 0xE749 } }
+    return [string][char]$code
+}
+
+# Anillo con el avance (o un icono si no hay porcentaje): la tarjeta de una impresion o una subida.
+function Draw-Ring($g, $x, $y, $d, $pct, $tone, $icon) {
+    $color = Get-LiveColor $tone
+    $track = New-Object Drawing.Pen($global:pm_track, 3)
+    $pen = New-Object Drawing.Pen($color, 3)
+    $pen.StartCap = 'Round'; $pen.EndCap = 'Round'
+    $bx = [single]($x + 2); $by = [single]($y + 2); $bd = [single]($d - 4)
+    $g.DrawEllipse($track, $bx, $by, $bd, $bd)
+    $p = 0.0
+    if ($pct -ne $null) { $p = [double]$pct }
+    if ($p -gt 0) {
+        $sweep = [single]([Math]::Max(8.0, [Math]::Min(360.0, 3.6 * $p)))
+        $g.DrawArc($pen, $bx, $by, $bd, $bd, [single]-90, $sweep)
+    }
+    $sf = New-Object Drawing.StringFormat
+    $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+    $rect = New-Object Drawing.RectangleF([single]$x, [single]$y, [single]$d, [single]$d)
+    if ($icon -and $global:pm_fGlyph) {
+        $br = New-Object Drawing.SolidBrush($color)
+        $g.DrawString((Get-GlyphChar $icon), $global:pm_fGlyph, $br, $rect, $sf)
+        $br.Dispose()
+    } elseif ($p -gt 0) {
+        $br = New-Object Drawing.SolidBrush($global:pm_text)
+        $g.DrawString([string][int]$p, $global:pm_fSmall, $br, $rect, $sf)
+        $br.Dispose()
+    }
+    $track.Dispose(); $pen.Dispose(); $sf.Dispose()
+}
+
+function New-PopupForm($w, $h) {
+    $form = New-Object PrismaPopup
+    $form.FormBorderStyle = 'None'; $form.ShowInTaskbar = $false; $form.TopMost = $true; $form.StartPosition = 'Manual'
+    $form.BackColor = $global:pm_bg
+    $form.Size = New-Object Drawing.Size($w, $h)
+    $form.Add_Paint({
+        param($s, $e)
+        $e.Graphics.SmoothingMode = 'AntiAlias'
+        $pen = New-Object Drawing.Pen($global:pm_line, 1)
+        $gp = New-RoundPath ($s.Width - 1) ($s.Height - 1) 12
+        $e.Graphics.DrawPath($pen, $gp)
+        $pen.Dispose(); $gp.Dispose()
+    })
+    return $form
+}
+
+$global:pm_pop = New-PopupForm $global:pm_w 200
+$global:pm_pill = New-PopupForm 340 66
+
+$global:pm_headPaint = {
+    param($s, $e)
+    $p = $s.Tag
+    if (-not $p) { return }
+    $g = $e.Graphics
+    $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'ClearTypeGridFit'
+    $bt = New-Object Drawing.SolidBrush($global:pm_text)
+    $bs = New-Object Drawing.SolidBrush($global:pm_sub)
+    $g.DrawString([string]$p.title, $global:pm_fHead, $bt, (New-Object Drawing.RectangleF(2, 2, ($s.Width - 4), 24)), $global:pm_sf)
+    $g.DrawString([string]$p.sub, $global:pm_fSub, $bs, (New-Object Drawing.RectangleF(2, 26, ($s.Width - 4), 20)), $global:pm_sf)
+    if (@($p.items).Count -gt 0) {
+        $bw = $s.Width - 4
+        $g.TranslateTransform(2, 50)
+        $trackPath = New-RoundPath $bw 6 3
+        $tb = New-Object Drawing.SolidBrush($global:pm_track)
+        $g.FillPath($tb, $trackPath)
+        $fill = [int]($bw * [Math]::Max(0, [Math]::Min(100, [double]$p.pct)) / 100)
+        if ($fill -ge 6) {
+            $fillPath = New-RoundPath $fill 6 3
+            $fb = New-Object Drawing.SolidBrush((Get-LiveColor $p.tone))
+            $g.FillPath($fb, $fillPath)
+            $fb.Dispose(); $fillPath.Dispose()
+        }
+        $g.ResetTransform()
+        $tb.Dispose(); $trackPath.Dispose()
+    }
+    $bt.Dispose(); $bs.Dispose()
+}
+
+$global:pm_rowPaint = {
+    param($s, $e)
+    $it = $s.Tag
+    if (-not $it) { return }
+    $g = $e.Graphics
+    $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'ClearTypeGridFit'
+    Draw-Ring $g 10 10 38 $it.pct $it.tone $it.icon
+    $bt = New-Object Drawing.SolidBrush($global:pm_text)
+    $bs = New-Object Drawing.SolidBrush($global:pm_sub)
+    $g.DrawString([string]$it.title, $global:pm_fTitle, $bt, (New-Object Drawing.RectangleF(58, 9, ($s.Width - 68), 20)), $global:pm_sf)
+    $g.DrawString([string]$it.sub, $global:pm_fSub, $bs, (New-Object Drawing.RectangleF(58, 31, ($s.Width - 68), 18)), $global:pm_sf)
+    $bt.Dispose(); $bs.Dispose()
+}
+
+$global:pm_rowClick = {
+    param($s, $e)
+    $a = $s.Tag.action
+    Hide-Popup
+    if ($a) { Send-TrayAction ([string]$a) }
+}
+
+$global:pm_linkClick = {
+    param($s, $e)
+    $a = [string]$s.Tag
+    Hide-Popup
+    if ($a) { Send-TrayAction $a }
+}
+
+function Place-Popup {
+    $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $global:pm_pop.Location = New-Object Drawing.Point(($wa.Right - $global:pm_pop.Width - 12), ($wa.Bottom - $global:pm_pop.Height - 12))
+}
+
+function Build-Popup($p) {
+    $pop = $global:pm_pop
+    foreach ($c in @($pop.Controls)) { $pop.Controls.Remove($c); $c.Dispose() }
+    $iw = $global:pm_w - 24
+    $y = 12
+    $head = New-Object Windows.Forms.Panel
+    $head.Location = New-Object Drawing.Point(12, $y); $head.Size = New-Object Drawing.Size($iw, 62)
+    $head.BackColor = $global:pm_bg; $head.Tag = $p
+    $head.Add_Paint($global:pm_headPaint)
+    $pop.Controls.Add($head)
+    $y += 70
+    foreach ($it in @($p.items)) {
+        $row = New-Object Windows.Forms.Panel
+        $row.Location = New-Object Drawing.Point(12, $y); $row.Size = New-Object Drawing.Size($iw, 58)
+        $row.BackColor = $global:pm_card; $row.Tag = $it; $row.Cursor = [Windows.Forms.Cursors]::Hand
+        $row.Region = New-Object Drawing.Region((New-RoundPath $iw 58 10))
+        $row.Add_Paint($global:pm_rowPaint)
+        $row.Add_Click($global:pm_rowClick)
+        $pop.Controls.Add($row)
+        $y += 64
+    }
+    if ($p.moreLabel) {
+        $more = New-Object Windows.Forms.Label
+        $more.Text = [string]$p.moreLabel; $more.Font = $global:pm_fSub; $more.ForeColor = $global:pm_sub; $more.BackColor = $global:pm_bg
+        $more.Location = New-Object Drawing.Point(14, $y); $more.Size = New-Object Drawing.Size(($iw - 4), 20)
+        $pop.Controls.Add($more)
+        $y += 24
+    }
+    $y += 4
+    foreach ($spec in @(@($p.monitor, 'queue', 14, $false), @($p.settings, 'settings', ($global:pm_w - 14 - 120), $true))) {
+        if (-not $spec[0]) { continue }
+        $lk = New-Object Windows.Forms.Label
+        $lk.Text = [string]$spec[0]; $lk.Tag = [string]$spec[1]; $lk.Font = $global:pm_fSub
+        $lk.ForeColor = New-Rgb 79 70 229; $lk.BackColor = $global:pm_bg; $lk.Cursor = [Windows.Forms.Cursors]::Hand
+        $lk.Location = New-Object Drawing.Point($spec[2], $y); $lk.Size = New-Object Drawing.Size(120, 22)
+        if ($spec[3]) { $lk.TextAlign = 'MiddleRight' } else { $lk.TextAlign = 'MiddleLeft' }
+        $lk.Add_Click($global:pm_linkClick)
+        $pop.Controls.Add($lk)
+    }
+    $y += 34
+    $pop.Size = New-Object Drawing.Size($global:pm_w, $y)
+    $pop.Region = New-Object Drawing.Region((New-RoundPath $global:pm_w $y 12))
+    Place-Popup
+    $pop.Invalidate()
+}
+
+function Hide-Popup {
+    $global:pm_outside.Stop()
+    if ($global:pm_pop.Visible) { $global:pm_pop.Hide() }
+    $global:pm_hiddenAt = [Environment]::TickCount
+}
+
+function Show-Popup {
+    if (-not $global:pm_popup) { return }
+    Build-Popup $global:pm_popup
+    if ($global:pm_pill.Visible) { $global:pm_pill.Hide() }
+    $global:pm_pop.Show()
+    $global:pm_outside.Start()
+}
+
+# Un click fuera la cierra (la ventana no toma el foco, asi que no hay Deactivate).
+$global:pm_outside = New-Object Windows.Forms.Timer
+$global:pm_outside.Interval = 60
+$global:pm_outside.Add_Tick({
+    if ($global:pm_pop.Visible -and ([Windows.Forms.Control]::MouseButtons -ne [Windows.Forms.MouseButtons]::None) -and -not $global:pm_pop.Bounds.Contains([Windows.Forms.Cursor]::Position)) { Hide-Popup }
+})
+
+$ni.Add_MouseClick({
+    param($s, $e)
+    if ($e.Button -ne [Windows.Forms.MouseButtons]::Left) { return }
+    if ($global:pm_pop.Visible) { Hide-Popup; return }
+    if (([Environment]::TickCount - $global:pm_hiddenAt) -lt 400) { return }
+    Show-Popup
+})
+
+# --- Pildora: aviso corto con el anillo y el titulo (sube, termina, falla) ---
+$global:pm_pill.Add_Paint({
+    param($s, $e)
+    $e.Graphics.SmoothingMode = 'AntiAlias'
+    $pen = New-Object Drawing.Pen($global:pm_line, 1)
+    $gp = New-RoundPath ($s.Width - 1) ($s.Height - 1) 14
+    $e.Graphics.DrawPath($pen, $gp)
+    $pen.Dispose(); $gp.Dispose()
+    $pl = $s.Tag
+    if (-not $pl) { return }
+    $g = $e.Graphics
+    $g.TextRenderingHint = 'ClearTypeGridFit'
+    Draw-Ring $g 14 11 44 $pl.pct $pl.tone $pl.icon
+    $bt = New-Object Drawing.SolidBrush($global:pm_text)
+    $bs = New-Object Drawing.SolidBrush($global:pm_sub)
+    $g.DrawString([string]$pl.title, $global:pm_fTitle, $bt, (New-Object Drawing.RectangleF(68, 12, ($s.Width - 104), 20)), $global:pm_sf)
+    $g.DrawString([string]$pl.sub, $global:pm_fSub, $bs, (New-Object Drawing.RectangleF(68, 34, ($s.Width - 104), 20)), $global:pm_sf)
+    $bt.Dispose(); $bs.Dispose()
+})
+$global:pm_pill.Cursor = [Windows.Forms.Cursors]::Hand
+$global:pm_pill.Add_Click({
+    $pl = $global:pm_pill.Tag
+    $global:pm_pillDismissed = [string]$pl.id
+    $global:pm_pill.Hide()
+    if ($pl -and $pl.action) { Send-TrayAction ([string]$pl.action) }
+})
+$pillClose = New-Object Windows.Forms.Label
+$pillClose.Text = [string][char]0x2715; $pillClose.Font = New-Object Drawing.Font('Segoe UI', 9)
+$pillClose.ForeColor = $global:pm_sub; $pillClose.BackColor = $global:pm_bg; $pillClose.TextAlign = 'MiddleCenter'; $pillClose.Cursor = [Windows.Forms.Cursors]::Hand
+$pillClose.Location = New-Object Drawing.Point(312, 8); $pillClose.Size = New-Object Drawing.Size(22, 22)
+$pillClose.Add_Click({
+    $global:pm_pillDismissed = [string]$global:pm_pill.Tag.id
+    $global:pm_pill.Hide()
+})
+$global:pm_pill.Controls.Add($pillClose)
+
+function Place-Pill {
+    $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $y = $wa.Bottom - $global:pm_pill.Height - 16
+    if ($f.Visible) { $y = $f.Top - $global:pm_pill.Height - 8 }
+    $global:pm_pill.Location = New-Object Drawing.Point(($wa.Right - $global:pm_pill.Width - 16), $y)
+}
+
+# Lo llama el auxiliar en cada vuelta del timer con el estado del icono ($t).
+function Update-Modern($t) {
+    $p = $t.popup
+    $key = ''
+    if ($p) { $key = ($p | ConvertTo-Json -Compress -Depth 6) }
+    if ($key -ne $global:pm_key) {
+        $global:pm_key = $key
+        $global:pm_popup = $p
+        if ($global:pm_pop.Visible) { if ($p) { Build-Popup $p } else { Hide-Popup } }
+    }
+    $pl = $t.pill
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    if (-not $pl) { $global:pm_pillDismissed = '' }
+    $show = $pl -and ([string]$pl.id -ne $global:pm_pillDismissed) -and ((-not $pl.until) -or ($now -lt [double]$pl.until)) -and (-not $global:pm_pop.Visible)
+    if ($show) {
+        $pk = ($pl | ConvertTo-Json -Compress -Depth 4)
+        if ($pk -ne $global:pm_pillKey) { $global:pm_pillKey = $pk; $global:pm_pill.Tag = $pl; $global:pm_pill.Invalidate() }
+        Place-Pill
+        if (-not $global:pm_pill.Visible) { $global:pm_pill.Show() }
+    } elseif ($global:pm_pill.Visible) {
+        $global:pm_pill.Hide()
+    }
+}
 `;
 
 // Panel flotante sin activar la app, en todos los Escritorios. El timer y los botones usan
