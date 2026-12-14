@@ -62,6 +62,7 @@ export class PrintStatus {
         this.memory = new Map(); // id → { status, title, doneAt }
         this.seeded = false; // lo que ya estaba al arrancar no dispara avisos
         this.card = null;
+        this.notice = null; // aviso corto suelto (ej. «Estás al día»): manda sobre lo demás hasta que vence
         this.thumbs = {}; // thumb_key → ruta local de la foto (la baja run.js)
         this.uploads = new Map(); // nombre → { name, phase, pct, queued, status, at, doneAt }
     }
@@ -107,6 +108,15 @@ export class PrintStatus {
         } else if ((print.status === 'paused' && notify.errors) || (print.status === 'error' && (notify.errors || notify.finish))) {
             this.show(print, null, now);
         }
+    }
+
+    /** Aviso corto suelto como píldora (lo que antes salía en la ventanita vieja). `tone`: info | success | error. */
+    showNotice(title, text, tone = 'info', now = Date.now()) {
+        const t = { success: ['green', 'checkmark', 'checkmark.circle.fill'], error: ['red', 'exclamationmark', 'exclamationmark.triangle.fill'] }[tone] ?? ['blue', 'info', 'info.circle.fill'];
+        const ms = tone === 'error' ? 10_000 : 6_000;
+        this.notice = { id: `notice:${now}`, printer: null, symbol: t[2], action: 'none', title, sub: text, pct: 100, tone: t[0], icon: t[1], until: now + ms };
+
+        return ms;
     }
 
     /** Aviso de «hay una versión nueva»: una píldora que, al tocarla, actualiza (acción `update`). */
@@ -212,6 +222,7 @@ export class PrintStatus {
 
     /** El aviso flotante vigente (el de una impresión manda sobre el de una subida), o null. */
     pill(now = Date.now()) {
+        if (this.notice && this.notice.until > now) return this.notice;
         if (this.card && (this.card.until === null || this.card.until > now)) return this.card;
 
         return this.uploadCard(now);

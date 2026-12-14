@@ -1304,9 +1304,28 @@ function pillButton(frame, title, action) {
     return b;
 }
 pillButton($.NSMakeRect(0, 0, PW, PH), '', 'pillClicked:');
-const pillClose = pillButton($.NSMakeRect(2, PH - 24, 18, 18), '✕', 'pillClosed:');
-pillClose.font = $.NSFont.systemFontOfSize(10);
-pillClose.contentTintColor = $.NSColor.secondaryLabelColor;
+// Botón redondo para cerrar, como el de las notificaciones de macOS: círculo suave con una x fina.
+const pillClose = pillButton($.NSMakeRect(7, PH - 23, 16, 16), '', 'pillClosed:');
+pillClose.imagePosition = $.NSImageOnly;
+function closeBadge(dark) {
+    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(16, 16));
+    img.lockFocus;
+    const ink = dark ? $.NSColor.whiteColor : $.NSColor.blackColor;
+    ink.colorWithAlphaComponent(dark ? 0.22 : 0.12).setFill;
+    $.NSBezierPath.bezierPathWithOvalInRect($.NSMakeRect(0, 0, 16, 16)).fill;
+    const x = $.NSBezierPath.bezierPath;
+    x.moveToPoint($.NSMakePoint(5.2, 5.2));
+    x.lineToPoint($.NSMakePoint(10.8, 10.8));
+    x.moveToPoint($.NSMakePoint(10.8, 5.2));
+    x.lineToPoint($.NSMakePoint(5.2, 10.8));
+    x.lineWidth = 1.4;
+    x.lineCapStyle = $.NSLineCapStyleRound;
+    ink.colorWithAlphaComponent(0.7).setStroke;
+    x.stroke;
+    img.unlockFocus;
+
+    return img;
+}
 
 let pillData = null;
 let pillKey = '';
@@ -1343,7 +1362,8 @@ function updatePill(p) {
         thumb.unlockFocus;
         pillThumb.image = thumb;
         pillRing.image = ringImage(44, p.pct, p.tone, p.icon, 20);
-        pillClose.hidden = p.until !== null;
+        pillClose.image = closeBadge(dark);
+        pillClose.hidden = p.until !== null && p.action !== 'none';
     }
     if (!pillVisible) {
         pillPanel.orderFrontRegardless;

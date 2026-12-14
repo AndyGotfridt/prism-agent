@@ -11,9 +11,20 @@ import { progressSupported, showMessage } from './progress-ui.js';
  * ({ label, run }) e `image` (ruta de una foto local), sólo en la ventanita. Devuelve cuánto
  * se queda la ventanita (ms; 0 sin ventanita).
  */
+let noticeSink = null;
+
+/** macOS: los avisos cortos salen como píldora. `fn(title, message, tone)` la muestra y devuelve cuánto dura (ms). */
+export function setNoticeSink(fn) {
+    noticeSink = fn;
+}
+
 export function notify(title, message, tone = 'info', action = null, { image = null } = {}) {
     // Puente en un contenedor/servidor: nadie mira el escritorio; queda en el log.
     if (process.env.HEXPRINT_AGENT_BRIDGE_ONLY === '1') return 0;
+    // Cortos y sin botón ni foto: caben en la píldora; el resto va a la ventanita (que sí ajusta el alto).
+    if (noticeSink && !action && !image && String(title).length <= 30 && String(message).length <= 42) {
+        return noticeSink(title, message, tone);
+    }
     if (progressSupported()) {
         return showMessage(title, message, tone, action, { image });
     }

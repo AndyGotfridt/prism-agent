@@ -9,7 +9,7 @@ import { getToken } from './keychain.js';
 import { readLocalConfig } from './local-config.js';
 import { LOG_MAX_BYTES, log, ownLogFile, rotateLog, warn } from './log.js';
 import { readLogTail } from './log-tail.js';
-import { notify, openUrl } from './notify.js';
+import { notify, openUrl, setNoticeSink } from './notify.js';
 import { RESPONSES_DIR, showNative } from './native-notify.js';
 import { hideProgress, onKindClosed, popupAlive, showMessage, showProgress, startTray, stopTray, updateTray } from './progress-ui.js';
 import { CHANNELS, readPrefs, updateChannel, writePrefs } from './prefs.js';
@@ -249,6 +249,15 @@ class Agent {
         });
         this.driveSyncPopup = false;
         onLanguageChange(() => this.refreshTray());
+        if (UPLOAD_CARDS) {
+            setNoticeSink((title, text, tone) => {
+                const ms = this.printStatus.showNotice(title, text, tone);
+                this.refreshTray();
+                setTimeout(() => this.refreshTray(), ms + 500).unref?.();
+
+                return ms;
+            });
+        }
         // Cerrarla con la X la oculta sólo hasta que termine esta sincronización, sin otro aviso.
         // Para no verla nunca está el interruptor de Ajustes (`drive_progress_popup`).
         this.driveSyncDismissed = false;
