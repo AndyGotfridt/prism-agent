@@ -1201,7 +1201,12 @@ class Agent {
                 if (action.startsWith('channel:')) {
                     this.changeChannel(action.slice(8));
                 } else if (action.startsWith('ack:')) {
-                    if (this.printStatus.acknowledge(Number(action.slice(4)) || action.slice(4))) this.refreshTray();
+                    // La X de la píldora de error: se da por visto acá y se le pide a la impresora que descarte el error.
+                    const id = Number(action.slice(4)) || action.slice(4);
+                    if (this.printStatus.acknowledge(id)) {
+                        this.refreshTray();
+                        this.clearPrinterError(id);
+                    }
                 } else if (action.startsWith('print:')) {
                     const id = action.slice(6);
                     const url = this.printStatus.url(id); // antes de marcar el error como visto: después ya no está en la lista
@@ -1212,6 +1217,20 @@ class Agent {
                     const url = this.recent[Number(action.slice(7))]?.url;
                     if (url) openUrl(url);
                 }
+        }
+    }
+
+    /** Le pide al servidor que descarte el error en la impresora (MQTT). Si no se puede, un aviso corto lo dice. */
+    async clearPrinterError(id) {
+        if (id === 'demo') return; // la demo no tiene impresora real
+        try {
+            const { data } = await this.api.post(`/prints/${id}/clear-error`, {});
+            if (data?.ok === false) {
+                warn(`Could not clear the printer error: ${data.message}`);
+                notify('No se pudo descartar el error', String(data.message ?? '').slice(0, 42), 'error');
+            }
+        } catch (err) {
+            warn(`Could not clear the printer error: ${err.message}`);
         }
     }
 
