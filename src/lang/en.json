@@ -125,6 +125,7 @@
   "log.tab": "Log",
   "log.tail": " · showing latest entries",
   "log.warn": "Warnings and errors",
+  "print.cancelled": "{printer} · cancelled",
   "print.done": "{printer} · completed",
   "print.error": "{printer} · stopped by a problem",
   "print.more": "and {count} more",

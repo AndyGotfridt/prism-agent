@@ -10,7 +10,7 @@ import { STATE_DIR } from './state.js';
 import { showNativeWindows } from './windows-toast.js';
 
 /**
- * Aviso nativo del sistema con botones (docs/PLAN-AGENT-NOTIFICATIONS.md). macOS: por el
+ * Aviso nativo del sistema con botones (docs/agente/PLAN-AGENT-NOTIFICATIONS.md). macOS: por el
  * ayudante PrismaNotify.app (UNUserNotificationCenter), que abre él mismo las URLs de los
  * botones `open` (sólo del origen del server) y, en los botones `api` (con o sin campo de texto,
  * ej. el motivo de un rechazo), deja la respuesta en RESPONSES_DIR y avisa por `onResponse`

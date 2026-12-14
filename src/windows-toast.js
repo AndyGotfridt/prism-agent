@@ -12,7 +12,7 @@ import { STATE_DIR } from './state.js';
 import { START_MENU_SHORTCUT, writeStartMenuShortcut } from './windows-service.js';
 
 /**
- * Aviso nativo de Windows con botones (docs/PLAN-AGENT-NOTIFICATIONS.md, fase 2). Sin probar
+ * Aviso nativo de Windows con botones (docs/agente/PLAN-AGENT-NOTIFICATIONS.md, fase 2). Sin probar
  * en una PC con Windows al escribirlo.
  *
  * - Identidad propia: el acceso «Prism Sync» del menú Inicio lleva un AppUserModelID

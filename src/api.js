@@ -82,7 +82,7 @@ export class Api {
 
         if (!type.includes('application/json')) {
             if (res.headers.get('cf-mitigated') || (/cloudflare/i.test(res.headers.get('server') ?? '') && [403, 503].includes(res.status))) {
-                throw new ApiError('Cloudflare bloqueó el pedido (challenge). Falta la regla de WAF para /api/agent/* (docs/cloudflare-waf-agent.md).', { status: res.status });
+                throw new ApiError('Cloudflare bloqueó el pedido (challenge). Falta la regla de WAF para /api/agent/* (docs/agente/cloudflare-waf-agent.md).', { status: res.status });
             }
             if (res.status === 413) {
                 throw new ApiError('El servidor rechazó el tamaño del pedido (413).', { status: 413 });

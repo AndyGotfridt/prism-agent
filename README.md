@@ -308,7 +308,7 @@ desde el inicio siguiente. Los errores que tiran abajo al agente también quedan
 |---|---|
 | `certificado no confiable` contra `.test` | Falta la CA de mkcert (ver arriba). |
 | `unable to verify the first certificate` en Windows contra producción | Un antivirus que inspecciona HTTPS o un proxy de empresa. Desde 0.3.1 el agente confía en las raíces de Windows (las exporta a `%LOCALAPPDATA%\prisma-agent\windows-roots.pem` y se relanza con `NODE_EXTRA_CA_CERTS`). Si sigue, la CA del antivirus no está en el almacén de Windows: excluí `3d.prism.com.ar` del escaneo HTTPS. |
-| `Cloudflare bloqueó el pedido (challenge)` | Falta la regla de WAF para `/api/agent/*`: `docs/cloudflare-waf-agent.md`. |
+| `Cloudflare bloqueó el pedido (challenge)` | Falta la regla de WAF para `/api/agent/*`: `docs/agente/cloudflare-waf-agent.md`. |
 | Notificación «La sesión del agente venció o fue revocada» | Se revocó el dispositivo en Mi perfil o pasó un año. `prisma-agent login`. Lo que quedó en la carpeta se sube solo después. |
 | `Cannot find package 'chokidar'` (instalación desde el repo) | Faltan las dependencias: `npm install --prefix tools/prisma-agent`. |
 | «Hay que actualizar HexPrint Agent» | El server pide una versión más nueva (`PRISMA_AGENT_MIN_VERSION`). Corré de nuevo el comando de instalación de Mi perfil. |

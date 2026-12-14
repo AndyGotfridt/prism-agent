@@ -14,8 +14,8 @@ const DONE_RING_MS = 60_000;
 /** Tarjetas que entran en el popup; el resto va en «y N más». */
 const MAX_POPUP = 6;
 
-const TONES = { running: 'yellow', paused: 'orange', error: 'red', done: 'green' };
-const ICONS = { paused: 'pause.fill', error: 'exclamationmark', done: 'checkmark' };
+const TONES = { running: 'yellow', paused: 'orange', error: 'red', done: 'green', cancelled: 'gray' };
+const ICONS = { paused: 'pause.fill', error: 'exclamationmark', done: 'checkmark', cancelled: 'xmark' };
 const ACTIVE = ['running', 'paused', 'error'];
 /** Una subida terminada deja su aviso este tiempo. */
 const UPLOAD_DONE_MS = 6_000;
@@ -45,7 +45,8 @@ export function finishTime(minutes, now = Date.now()) {
 function subtitle(print, now = Date.now()) {
     if (print.status === 'done') return t('print.done', { printer: print.printer });
     if (print.status === 'paused') return t('print.paused', { printer: print.printer });
-    if (print.status === 'error') return t('print.error', { printer: print.printer });
+    if (print.status === 'cancelled') return t('print.cancelled', { printer: print.printer });
+    if (print.status === 'error') return print.reason ? `${print.printer} · ${print.reason}` : t('print.error', { printer: print.printer });
 
     // Lo que hace la impresora ahora (calibrando, calentando, cambiando filamento…) pesa más que el tiempo que falta.
     if (print.stage) return `${print.printer} · ${print.stage}`;
@@ -75,7 +76,8 @@ export class PrintStatus {
         this.prints = (Array.isArray(prints) ? prints : []).map((raw) => {
             const before = this.memory.get(raw.id);
             const title = raw.title || before?.title || raw.printer;
-            const print = { ...raw, title, percent: Math.max(0, Math.min(100, Math.round(raw.percent ?? 0))) };
+            // Cancelada a propósito (el servidor la marca): no es una falla, tiene su propio aviso y no cuenta como problema.
+            const print = { ...raw, status: raw.cancelled && raw.status === 'error' ? 'cancelled' : raw.status, title, percent: Math.max(0, Math.min(100, Math.round(raw.percent ?? 0))) };
             const changed = before?.status !== print.status;
             // Terminada desde antes de que miráramos: no se muestra el anillo.
             let doneAt = null;
@@ -99,6 +101,8 @@ export class PrintStatus {
             if (this.card?.printer === print.id) this.card = null;
             if (!wasActive && notify.start) this.show(print, now + START_MS, now);
         } else if (print.status === 'done' && wasActive && notify.finish) {
+            this.show(print, now + DONE_MS, now);
+        } else if (print.status === 'cancelled' && wasActive && (notify.errors || notify.finish)) {
             this.show(print, now + DONE_MS, now);
         } else if ((print.status === 'paused' && notify.errors) || (print.status === 'error' && (notify.errors || notify.finish))) {
             this.show(print, null, now);
