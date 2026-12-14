@@ -15,6 +15,11 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+## 1.1.50 (beta) — 2026-12-14
+
+- Texto de la revisión de Drive: «Verificando la carpeta… N archivos verificados» (`drive.scanning`).
+- Contiene todo lo de 1.1.48 y 1.1.49 (que arregla el ícono de macOS): al promover a Estable llega todo junto.
+
 ## 1.1.49 (beta) — 2026-12-14
 
 - Arregla la 1.1.48 en macOS: el auxiliar del ícono caía al arrancar (`image returned from _cornerMask must have a resizing mode of NSImageResizingModeStretch`) por la máscara de imagen (`maskImage`) de la píldora, el popup y la ventanita. Vuelve el redondeo por layer (`cornerRadius` + `masksToBounds`); la sombra se sigue recalculando con `invalidateShadow`.
