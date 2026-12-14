@@ -872,6 +872,10 @@ const appL = label(H - 24, 14, $.NSFont.systemFontOfSize(11), $.NSColor.secondar
 placeLabel(appL, M, H - 24, W - 2 * M - 22, 14); // lugar para la ✕
 const titleL = label(H - 44, 18, $.NSFont.boldSystemFontOfSize(13), $.NSColor.labelColor);
 const textL = label(H - 62, 16, $.NSFont.systemFontOfSize(12), $.NSColor.secondaryLabelColor);
+// El texto del aviso se parte en renglones (hasta 5) y el panel crece hacia abajo, en vez de cortarlo con «…».
+textL.lineBreakMode = $.NSLineBreakByWordWrapping;
+textL.maximumNumberOfLines = 5;
+textL.cell.wraps = true;
 // Una barra nueva cada vez que cambia entre porcentaje e indeterminada: si se reusa la misma,
 // AppKit (desde JXA) sigue animando la indeterminada aunque ya tenga porcentaje.
 let bar = null;
@@ -1014,11 +1018,21 @@ let ringOn = false;
 function ringTone(tone) {
     return tone === 'error' ? 'red' : tone === 'success' ? 'green' : tone === 'warning' ? 'orange' : 'blue';
 }
+let textH = 16;
+function measureText(w) {
+    try {
+        const sz = textL.cell.cellSizeForBounds($.NSMakeRect(0, 0, w, 1000));
+        return Math.max(16, Math.min(80, Math.ceil(sz.height)));
+    } catch (e) {
+        const len = String(ObjC.unwrap(textL.stringValue)).length;
+        return 16 + 15 * Math.min(4, Math.max(0, Math.ceil((len * 6.4) / w) - 1));
+    }
+}
 function layoutHeader() {
     const textW = W - 2 * M - (ringOn ? RING + 8 : 0);
     placeLabel(appL, M, curH - 24, W - 2 * M - 22, 14);
     placeLabel(titleL, M, curH - 44, textW, 18);
-    placeLabel(textL, M, curH - 62, textW, 16);
+    textL.frame = $.NSMakeRect(M, curH - 46 - textH, textW, textH);
     ringV.frame = $.NSMakeRect(W - M - RING, curH - 24 - RING + 4, RING, RING);
     ringV.hidden = !ringOn;
 }
@@ -1035,7 +1049,19 @@ function setImage(p) {
     }
     imgV.image = img || $();
     imgV.hidden = !img;
-    curH = H + (img ? IMG_H + IMG_GAP : 0);
+    applyHeight();
+}
+
+// Alto del panel: base + foto + los renglones de más del texto. Lo de abajo (barra, botones) no se mueve.
+let layoutKey = '';
+function applyHeight() {
+    const nextH = measureText(W - 2 * M - (ringOn ? RING + 8 : 0));
+    const nextCur = H + (imgPath && !imgV.hidden ? IMG_H + IMG_GAP : 0) + (nextH - 16);
+    const key = nextH + '|' + nextCur + '|' + ringOn;
+    if (key === layoutKey) return;
+    layoutKey = key;
+    textH = nextH;
+    curH = nextCur;
     bg.frame = $.NSMakeRect(0, 0, W, curH);
     layoutHeader();
     closeBtn.frame = $.NSMakeRect(W - 30, curH - 28, 22, 22);
@@ -1687,8 +1713,8 @@ function tick() {
         ringKey = key;
         ringOn = wantRing;
         if (wantRing) ringV.image = ringImage(RING, 100, ringTone(s.tone), s.icon, 20);
-        layoutHeader();
     }
+    applyHeight();
     btns.forEach((b, i) => {
         const a = prompt && prompt.actions[i];
         b.hidden = !a;
