@@ -931,7 +931,10 @@ ObjC.registerSubclass({
         'pillClosed:': {
             types: ['void', ['id']],
             implementation: safe('pillClosed', function () {
-                if (pillData) pillDismissed = pillData.id;
+                if (pillData) {
+                    pillDismissed = pillData.id;
+                    if (pillData.printer !== null && pillData.printer !== undefined) sendTrayAction('ack:' + pillData.printer);
+                }
                 hidePill();
             }),
         },

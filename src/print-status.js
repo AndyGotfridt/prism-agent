@@ -74,7 +74,7 @@ export class PrintStatus {
     }
 
     update(prints, now = Date.now()) {
-        this.prints = (Array.isArray(prints) ? prints : []).map((raw) => {
+        this.prints = (Array.isArray(prints) ? prints : []).flatMap((raw) => {
             const before = this.memory.get(raw.id);
             const title = raw.title || before?.title || raw.printer;
             // Cancelada a propósito (el servidor la marca): no es una falla, tiene su propio aviso y no cuenta como problema.
@@ -87,11 +87,24 @@ export class PrintStatus {
             }
             print.doneAt = doneAt;
             if (this.seeded && changed) this.announce(print, before?.status, now);
-            this.memory.set(print.id, { status: print.status, title, doneAt });
+            // Un error ya visto (tocaron o cerraron el aviso) no sigue marcando el ícono mientras la impresora no cambie de estado.
+            const acked = !changed && before?.acked === true && print.status === 'error';
+            this.memory.set(print.id, { status: print.status, title, doneAt, acked });
 
-            return print;
+            return acked ? [] : [print];
         });
         this.seeded = true;
+    }
+
+    /** El error de esa impresora ya se vio: el ícono vuelve a lo normal hasta que cambie de estado. */
+    acknowledge(id) {
+        const m = this.memory.get(id);
+        if (!m || m.status !== 'error') return false;
+        m.acked = true;
+        this.prints = this.prints.filter((p) => String(p.id) !== String(id));
+        if (this.card?.printer === id) this.card = null;
+
+        return true;
     }
 
     announce(print, before, now) {

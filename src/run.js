@@ -524,7 +524,7 @@ class Agent {
             await this.bridge.sync(bridge);
             if (!BRIDGE_ONLY) {
                 const before = JSON.stringify(this.printState());
-                this.printStatus.update(prints);
+                if (!this.demoRunning) this.printStatus.update(prints); // la demo de impresiones maneja ese estado ella sola
                 // La foto de la placa para el popup (sólo macOS): se baja una vez por impresión.
                 const thumbs = await this.syncPrintThumbs(prints);
                 if (thumbs || JSON.stringify(this.printState()) !== before) this.refreshTray();
@@ -575,6 +575,7 @@ class Agent {
                 this.demoRunning = true;
                 runDemo(demo, {
                     inboxUrl: this.inboxUrl,
+                    ctx: { printStatus: this.printStatus, refresh: () => this.refreshTray() },
                     tray: { set: (status, icon) => this.setTrayStatus(status, icon), restore: () => this.refreshTray() },
                 })
                     .catch((err) => warn(`Demo failed: ${err.message}`))
@@ -1199,8 +1200,13 @@ class Agent {
             default:
                 if (action.startsWith('channel:')) {
                     this.changeChannel(action.slice(8));
+                } else if (action.startsWith('ack:')) {
+                    if (this.printStatus.acknowledge(Number(action.slice(4)) || action.slice(4))) this.refreshTray();
                 } else if (action.startsWith('print:')) {
-                    const url = this.printStatus.url(action.slice(6));
+                    const id = action.slice(6);
+                    const url = this.printStatus.url(id); // antes de marcar el error como visto: después ya no está en la lista
+                    this.printStatus.acknowledge(Number(id) || id);
+                    this.refreshTray();
                     openUrl(url && new URL(url).origin === new URL(base).origin ? url : `${base}/monitor`);
                 } else if (action.startsWith('recent:')) {
                     const url = this.recent[Number(action.slice(7))]?.url;

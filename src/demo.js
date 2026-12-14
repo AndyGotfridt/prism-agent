@@ -1,6 +1,6 @@
 import { formatMb, remaining } from './format.js';
 import { log } from './log.js';
-import { openUrl } from './notify.js';
+import { notify, openUrl } from './notify.js';
 import { PROFILE } from './profile.js';
 import { askInPopup, hideProgress, progressSupported, showMessage, showProgress } from './progress-ui.js';
 import { COMPILED } from './runtime.js';
@@ -11,7 +11,7 @@ import { VERSION } from './version.js';
  * → Probar, vía GET /commands) o `hexprint-agent demo [escenario]` en la terminal. Escenarios
  * iguales a App\Services\Agent\AgentDemo::SCENARIOS.
  */
-export const DEMO_SCENARIOS = ['upload', 'ready', 'error', 'pause', 'update', 'all'];
+export const DEMO_SCENARIOS = ['upload', 'ready', 'error', 'pause', 'update', 'notices', 'print', 'all'];
 
 /**
  * La demo es sólo para desarrollo: desde el código (`node`/`npm run local:*`) o en un agente con
@@ -32,7 +32,7 @@ const FILE = 'Prueba_Prisma_Agent.gcode.3mf';
  * @param {{ set: (status: string, icon: string) => void, restore: () => void }} [tray]  el ícono
  *   de la barra / bandeja: la demo lo hace girar, lo pausa o lo marca con error, y lo devuelve.
  */
-export async function runDemo(scenario, { inboxUrl, tray = NO_TRAY } = {}) {
+export async function runDemo(scenario, { inboxUrl, tray = NO_TRAY, ctx = null } = {}) {
     if (!progressSupported()) {
         log('The popup only exists on macOS and Windows');
         return;
@@ -42,10 +42,10 @@ export async function runDemo(scenario, { inboxUrl, tray = NO_TRAY } = {}) {
     }
     log(`Demo: ${scenario}`);
 
-    const steps = scenario === 'all' ? ['upload', 'ready', 'error', 'pause', 'update'] : [scenario];
+    const steps = scenario === 'all' ? ['upload', 'ready', 'error', 'pause', 'update', 'notices', 'print'] : [scenario];
     try {
         for (const step of steps) {
-            await STEPS[step](inboxUrl, tray);
+            await STEPS[step](inboxUrl, tray, ctx);
             if (steps.length > 1) await sleep(1500);
         }
     } finally {
@@ -86,6 +86,38 @@ const STEPS = {
         showMessage('Sincronización en pausa (prueba)', 'Mirá el ícono: dos barritas.');
         await sleep(6_500);
         tray.restore();
+    },
+
+    /** Los avisos cortos como píldora (macOS): éxito, información y error. */
+    async notices(inboxUrl, tray, ctx) {
+        if (!ctx) {
+            log('Demo notices: only available with the running agent');
+            return;
+        }
+        for (const [title, text, tone] of [['Estás al día', `Tenés la última versión v${VERSION}.`, 'success'], ['Aviso de prueba', 'Así se ve un aviso común.', 'info'], ['No se pudo hacer', 'Así se ve un error corto.', 'error']]) {
+            notify(title, text, tone);
+            await sleep(ctx.printStatus.notice.until - Date.now() + 800);
+        }
+    },
+
+    /** Una impresión de prueba: corre, se detiene con un problema y el error queda hasta que lo tocan o lo cierran. */
+    async print(inboxUrl, tray, ctx) {
+        if (!ctx) {
+            log('Demo print: only available with the running agent');
+            return;
+        }
+        const ps = ctx.printStatus;
+        const fake = (status, extra = {}) => [{ id: 'demo', printer: 'Impresora de prueba', status, percent: 45, remaining_minutes: 30, title: 'SOLITO · Placa 1', url: inboxUrl ?? null, notify: { start: true, finish: true, errors: true }, ...extra }];
+        ps.update([]); // arranca sin nada (así lo que sigue sí avisa)
+        ps.update(fake('running'));
+        ctx.refresh();
+        await sleep(5_000);
+        ps.update(fake('error', { reason: 'Se detuvo por un problema (prueba)' }));
+        ctx.refresh();
+        // El error queda fijo: se va al tocar la píldora, cerrarla con la X o pasados 40 s.
+        for (let i = 0; i < 80 && ps.prints.some((p) => p.id === 'demo'); i++) await sleep(500);
+        ps.update([]);
+        ctx.refresh();
     },
 
     async update() {
