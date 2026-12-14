@@ -844,20 +844,6 @@ function menuBarRect() {
     return $.NSMakeRect(vf.origin.x + vf.size.width - W - 16, vf.origin.y + vf.size.height - curH - 12, W, curH);
 }
 const rect = menuBarRect();
-/** Máscara redondeada que se estira con la ventana: la sombra del sistema sigue la forma y no deja puntas en las esquinas. */
-function roundedMask(radius) {
-    const n = radius * 2 + 2;
-    const img = $.NSImage.alloc.initWithSize($.NSMakeSize(n, n));
-    img.lockFocus;
-    $.NSColor.blackColor.setFill;
-    $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0, 0, n, n), radius, radius).fill;
-    img.unlockFocus;
-    img.capInsets = { top: radius, left: radius, bottom: radius, right: radius };
-    img.resizingMode = $.NSImageResizingModeStretch;
-
-    return img;
-}
-
 const panel = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(rect, $.NSWindowStyleMaskBorderless | $.NSWindowStyleMaskNonactivatingPanel, $.NSBackingStoreBuffered, false);
 panel.level = $.NSStatusWindowLevel;
 panel.opaque = false;
@@ -869,7 +855,9 @@ const bg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, W, H));
 bg.material = $.NSVisualEffectMaterialPopover;
 bg.state = $.NSVisualEffectStateActive;
 bg.wantsLayer = true;
-bg.maskImage = roundedMask(12);
+bg.wantsLayer = true;
+bg.layer.cornerRadius = 12;
+bg.layer.masksToBounds = true;
 panel.contentView = bg;
 
 function label(y, h, font, color) {
@@ -1291,13 +1279,9 @@ pillPanel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $.
 const pillBg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, PW, PH));
 pillBg.material = $.NSVisualEffectMaterialPopover;
 pillBg.state = $.NSVisualEffectStateActive;
-// Redondeado con una máscara (no con el layer): así la sombra del sistema sigue la forma y no deja las puntas cuadradas.
-const pillMask = $.NSImage.alloc.initWithSize($.NSMakeSize(PW, PH));
-pillMask.lockFocus;
-$.NSColor.blackColor.setFill;
-$.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0, 0, PW, PH), PH / 2, PH / 2).fill;
-pillMask.unlockFocus;
-pillBg.maskImage = pillMask;
+pillBg.wantsLayer = true;
+pillBg.layer.cornerRadius = PH / 2;
+pillBg.layer.masksToBounds = true;
 pillPanel.contentView = pillBg;
 function pillText(x, y, w, h, font, color) {
     const l = $.NSTextField.labelWithString($(''));
@@ -1410,7 +1394,9 @@ popupPanel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $
 const popupBg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, UW, 200));
 popupBg.material = $.NSVisualEffectMaterialPopover;
 popupBg.state = $.NSVisualEffectStateActive;
-popupBg.maskImage = roundedMask(14);
+popupBg.wantsLayer = true;
+popupBg.layer.cornerRadius = 14;
+popupBg.layer.masksToBounds = true;
 popupPanel.contentView = popupBg;
 
 let popupData = null; // lo último que mandó el agente
