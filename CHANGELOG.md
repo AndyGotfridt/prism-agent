@@ -15,6 +15,14 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+## 1.1.51 (beta) — 2026-12-14
+
+- macOS: esquinas redondeadas con máscara estirable en la píldora, el popup y la ventanita (sin puntas en la sombra). Había tirado abajo el ícono en 1.1.48 porque en JXA `NSImageResizingModeStretch` vale 0; el modo estirar es 1 (`roundedMask`).
+- macOS: «Actualizado a la…» y otros avisos cortos que salen al arrancar esperan a tener estado (`pendingNotices`) y salen como píldora; si nadie la arma en 8 s, por la ventanita.
+- macOS: la tarjeta de Drive revisando usa un icono de sincronizar (no la flecha de subir) y dice «Buscando cambios…» mientras no vio archivos.
+- macOS: el pie del popup de impresiones muestra el usuario conectado (avatar con iniciales, nombre, taller y computadora); Monitor y Ajustes pasan a ser iconos.
+- Incluye 1.1.48 a 1.1.50 (píldoras para avisos cortos, X con hover, descartar error en la impresora, textos de Drive).
+
 ## 1.1.50 (beta) — 2026-12-14
 
 - Texto de la revisión de Drive: «Verificando la carpeta… N archivos verificados» (`drive.scanning`).
