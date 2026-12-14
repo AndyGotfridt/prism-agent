@@ -109,6 +109,22 @@ export class PrintStatus {
         }
     }
 
+    /** Aviso de «hay una versión nueva»: una píldora que, al tocarla, actualiza (acción `update`). */
+    showUpdateAvailable(version, now = Date.now()) {
+        this.card = {
+            id: `update:${version}`,
+            printer: null,
+            symbol: 'arrow.down.circle',
+            action: 'update',
+            title: t('update.card_available'),
+            sub: t('update.card_available_sub', { v: version }),
+            pct: 0,
+            tone: 'blue',
+            icon: 'arrow.down',
+            until: now + 10 * 60_000,
+        };
+    }
+
     show(print, until, now) {
         this.card = {
             id: `${print.id}:${print.status}:${now}`,
@@ -129,9 +145,9 @@ export class PrintStatus {
      * Una subida en curso. `phase`: `hash` (preparando, sin porcentaje), `send` (subiendo, con `pct`) o `verify` (ya subido,
      * el servidor lo analiza). `queued` = cuántas más esperan.
      */
-    uploadProgress(name, { phase = 'send', pct = null, queued = 0, title = null, text = null } = {}, now = Date.now()) {
+    uploadProgress(name, { phase = 'send', pct = null, queued = 0, title = null, text = null, symbol = null, icon = null, action = null } = {}, now = Date.now()) {
         const before = this.uploads.get(name);
-        this.uploads.set(name, { name, phase, pct: pct === null ? null : Math.max(0, Math.min(100, Math.round(pct))), queued, title, text, status: 'running', at: before?.at ?? now, touched: now, doneAt: null });
+        this.uploads.set(name, { name, phase, pct: pct === null ? null : Math.max(0, Math.min(100, Math.round(pct))), queued, title, text, symbol, icon, action, status: 'running', at: before?.at ?? now, touched: now, doneAt: null });
     }
 
     /** Terminó (con `ok`, queda un aviso verde unos segundos) o se descartó (sin `ok`, ya hay otro aviso: ej. un error). */
@@ -160,8 +176,13 @@ export class PrintStatus {
         return u.title ?? u.name;
     }
 
+    /** Tarjetas con título, texto, ícono y toque propios (Drive, actualización del agente), no una subida de archivo. */
+    static isGeneric(u) {
+        return u.phase === 'drive' || u.phase === 'update';
+    }
+
     static uploadSub(u) {
-        if (u.phase === 'drive') return u.text ?? '';
+        if (PrintStatus.isGeneric(u)) return u.text ?? '';
 
         return u.phase === 'hash' ? t('upload.preparing') : u.phase === 'verify' ? t('upload.verifying') : t('upload.sending');
     }
@@ -178,13 +199,13 @@ export class PrintStatus {
         return {
             id: `upload:${u.name}`,
             printer: null,
-            symbol: u.phase === 'verify' && !done ? 'doc.text.magnifyingglass' : 'icloud.and.arrow.up',
-            action: 'open_inbox',
-            title: u.phase === 'drive' ? (u.title ?? t('drive.card_title')) : done ? t('upload.done') : u.phase === 'verify' ? t('upload.title_verifying') : u.phase === 'hash' ? t('upload.title_preparing') : t('upload.title'),
-            sub: u.phase === 'drive' ? (u.text ?? '') : `${u.name}${more}`,
+            symbol: u.symbol ?? (u.phase === 'verify' && !done ? 'doc.text.magnifyingglass' : 'icloud.and.arrow.up'),
+            action: u.action ?? 'open_inbox',
+            title: PrintStatus.isGeneric(u) ? (u.title ?? t('drive.card_title')) : done ? t('upload.done') : u.phase === 'verify' ? t('upload.title_verifying') : u.phase === 'hash' ? t('upload.title_preparing') : t('upload.title'),
+            sub: PrintStatus.isGeneric(u) ? (u.text ?? '') : `${u.name}${more}`,
             pct: u.pct ?? 0,
             tone: done ? 'green' : 'blue',
-            icon: done ? 'checkmark' : u.phase === 'verify' ? 'magnifyingglass' : u.pct === null ? 'arrow.up' : null,
+            icon: done ? 'checkmark' : u.icon && u.pct === null ? u.icon : u.phase === 'verify' ? 'magnifyingglass' : u.pct === null ? 'arrow.up' : null,
             until: done ? u.doneAt + UPLOAD_DONE_MS : null,
         };
     }
@@ -206,8 +227,9 @@ export class PrintStatus {
                 const indeterminate = uploads.every((u) => u.pct === null || u.phase === 'verify');
 
                 const verifying = uploads.every((u) => u.phase === 'verify');
+                const own = uploads.length === 1 ? uploads[0].symbol : null;
 
-                return { symbol: verifying ? 'doc.text.magnifyingglass' : 'icloud.and.arrow.up', tone: 'blue', pct: indeterminate ? 0 : pct, label: indeterminate ? '' : uploads.length > 1 ? `${uploads.length} · ${pct}%` : `${pct}%` };
+                return { symbol: own ?? (verifying ? 'doc.text.magnifyingglass' : 'icloud.and.arrow.up'), tone: 'blue', pct: indeterminate ? 0 : pct, label: indeterminate ? '' : uploads.length > 1 ? `${uploads.length} · ${pct}%` : `${pct}%` };
             }
         }
         const pick = active.find((p) => p.status === 'error')
@@ -268,11 +290,11 @@ export class PrintStatus {
             const sure = uploads.some((u) => u.pct !== null && u.phase !== 'verify');
 
             return {
-                title: uploads.every((u) => u.phase === 'drive') ? t('drive.card_title') : t('upload.menu_title'),
-                sub: uploads.length > 1 ? t('upload.total', { count: uploads.length, pct }) : uploads[0].phase === 'drive' ? (uploads[0].text ?? '') : uploads[0].name,
+                title: uploads.every((u) => u.phase === 'drive') ? t('drive.card_title') : uploads.length === 1 && uploads[0].phase === 'update' ? uploads[0].title : t('upload.menu_title'),
+                sub: uploads.length > 1 ? t('upload.total', { count: uploads.length, pct }) : PrintStatus.isGeneric(uploads[0]) ? (uploads[0].text ?? '') : uploads[0].name,
                 pct: sure ? pct : 0,
                 tone: 'blue',
-                icon: sure ? null : 'arrow.up',
+                icon: sure ? null : uploads.length === 1 && uploads[0].icon ? uploads[0].icon : 'arrow.up',
             };
         }
         const errors = prints.filter((p) => p.status === 'error');
@@ -323,7 +345,7 @@ export class PrintStatus {
                 sub: PrintStatus.uploadSub(u),
                 pct: u.pct ?? 0,
                 tone: 'blue',
-                icon: u.phase === 'verify' ? 'magnifyingglass' : u.pct === null ? 'arrow.up' : null,
+                icon: u.icon && u.pct === null ? u.icon : u.phase === 'verify' ? 'magnifyingglass' : u.pct === null ? 'arrow.up' : null,
                 thumb: null,
             })),
         ];

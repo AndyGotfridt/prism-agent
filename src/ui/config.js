@@ -338,7 +338,7 @@ function renderHome(h){
   else if(!h.folder && !h.bridgeOnly){ kind = 'warn'; icon = 'folder'; actions.push(btn('folder',T['import.empty_btn'],function(){ setTab('slicer'); })); }
   else if(h.update){ kind = 'info'; icon = 'download'; text = T['home.update_ready'].replace('{v}', h.update); actions.push(btn('download',T['home.update_now'],function(){ act2('update'); })); }
   a.className = 'alert ' + kind;
-  var body = el('div',{className:'grow'},[el('b',{textContent:text}), el('div',{textContent: h.signedIn ? T['home.workshop'].replace('{host}', h.host) : h.host})]);
+  var body = el('div',{className:'grow'},[el('b',{textContent:text})]);
   if(actions.length){ var r = el('div',{className:'row'}); actions.forEach(function(x){ r.append(x); }); body.append(r); }
   a.replaceChildren(ic(icon), body);
   }

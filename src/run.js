@@ -52,6 +52,7 @@ const THUMBS_KEEP = 24;
 const UPLOAD_CARDS = process.platform === 'darwin';
 /** Clave de la tarjeta de Drive entre las subidas (anillo del ícono, píldora y popup, como una impresión). */
 const DRIVE_CARD = 'drive:sync';
+const UPDATE_CARD = 'agent:update';
 // Una respuesta a un aviso que no se pudo mandar (sin conexión) se reintenta hasta este tiempo.
 const RESPONSE_MAX_AGE_MS = 10 * 60_000;
 const RECENT_KEYS = { uploading: 'tray.recent_uploading', verifying: 'tray.recent_verifying', ready: 'tray.recent_ready', failed: 'tray.recent_failed', duplicate: 'tray.recent_duplicate', error: 'tray.recent_error' };
@@ -644,7 +645,15 @@ class Agent {
             if (mandatory) {
                 log(`Mandatory change ${VERSION} → ${latest} (${this.update.reason ?? 'required'})`);
             } else {
-                const yes = await askToUpdate({
+                if (UPLOAD_CARDS && !force) {
+                    // macOS: la píldora del ícono avisa y, al tocarla, actualiza; no frena nada ni abre otra ventana.
+                    this.printStatus.showUpdateAvailable(latest);
+                    snooze(latest, 24 * HOUR_MS);
+                    log(`Update to ${latest} announced in the pill`);
+                    this.refreshTray();
+                    return;
+                }
+                const yes = UPLOAD_CARDS || await askToUpdate({
                     headline: `Hay una versión nueva (${latest})`,
                     message: '¿La instalo ahora? Tarda menos de un minuto.',
                 });
@@ -661,6 +670,17 @@ class Agent {
         }
     }
 
+    /** El avance de la actualización: en macOS, como una subida (anillo, píldora y tarjeta); en el resto, la ventanita de siempre. */
+    showUpdate(verb, latest, pct, text, force = false) {
+        if (UPLOAD_CARDS) {
+            this.printStatus.card = null; // el «hay una versión nueva» ya cumplió
+            this.uploadCard(UPDATE_CARD, { phase: 'update', pct, title: `${verb} ${latest}`, text, symbol: 'arrow.down.circle', icon: 'arrow.down', action: 'settings' }, { force });
+
+            return;
+        }
+        showProgress({ title: pct === null ? `${verb} ${latest}…` : `${verb} ${latest} - ${Math.floor(pct)}%`, text, pct }, { force });
+    }
+
     /** Baja, verifica e instala `latest` y reinicia (espera a que no se esté subiendo nada). */
     async applyUpdate(latest) {
         const verb = changeVerb(latest);
@@ -670,7 +690,7 @@ class Agent {
             log(`Updating to ${latest}`);
             this.updateProgress = { version: latest, pct: null, detail: 'Bajando la versión nueva' };
             this.setTrayStatus(`${verb} la ${latest}…`, 'busy');
-            showProgress({ title: `${verb} ${latest}…`, text: 'Bajando la versión nueva', pct: null }, { force: true });
+            this.showUpdate(verb, latest, null, 'Bajando la versión nueva', true);
             const started = Date.now();
             let lastTrayPct = -1;
             await installUpdate(this.update, {
@@ -679,15 +699,11 @@ class Agent {
                         ? { version: latest, pct: Math.min(100, Math.floor((received / total) * 100)), detail: `${formatMb(received)} de ${formatMb(total)}${remaining(started, received, total)}` }
                         : { version: latest, pct: null, detail: `Bajando · ${formatMb(received)}` };
                     if (!total) {
-                        showProgress({ title: `${verb} ${latest}…`, text: `Bajando · ${formatMb(received)}`, pct: null });
+                        this.showUpdate(verb, latest, null, `Bajando · ${formatMb(received)}`);
                         return;
                     }
                     const pct = Math.min(100, (received / total) * 100);
-                    showProgress({
-                        title: `${verb} ${latest} - ${Math.floor(pct)}%`,
-                        text: `${formatMb(received)} de ${formatMb(total)}${remaining(started, received, total)}`,
-                        pct,
-                    });
+                    this.showUpdate(verb, latest, pct, `${formatMb(received)} de ${formatMb(total)}${remaining(started, received, total)}`);
                     // El menú del ícono se rearma entero: alcanza con cada 10 %.
                     if (Math.floor(pct / 10) !== lastTrayPct) {
                         lastTrayPct = Math.floor(pct / 10);
@@ -696,15 +712,16 @@ class Agent {
                 },
                 onVerify: () => {
                     this.updateProgress = { version: latest, pct: 100, detail: 'Verificando la descarga' };
-                    showProgress({ title: `${verb} ${latest}…`, text: 'Verificando la descarga', pct: null }, { force: true });
+                    this.showUpdate(verb, latest, null, 'Verificando la descarga', true);
                 },
             });
             this.updateProgress = { version: latest, pct: 100, detail: 'Reiniciando' };
-            showProgress({ title: `${verb} ${latest}…`, text: 'Reiniciando', pct: null }, { force: true });
+            this.showUpdate(verb, latest, null, 'Reiniciando', true);
             markPending(VERSION, latest);
             await this.restartAfterUpdate(latest);
         } catch (err) {
             this.updateProgress = null;
+            this.endUploadCard(UPDATE_CARD);
             warn(`Update to ${latest} failed: ${err.message}`);
             notify(`No se pudo actualizar a la ${latest}`, `${err.message}. Vuelvo a intentar en una hora.`, 'error');
             snooze(latest, HOUR_MS, 'failed');

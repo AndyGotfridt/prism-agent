@@ -153,6 +153,8 @@
   "upload.menu_title": "Subiendo ahora",
   "upload.title": "Subiendo archivo",
   "upload.title_preparing": "Preparando archivo",
+  "update.card_available": "Hay una versión nueva",
+  "update.card_available_sub": "v{v} · tocá para actualizar",
   "upload.title_verifying": "Verificando archivo",
   "upload.done": "Archivo subido",
   "upload.preparing": "Preparando…",
