@@ -15,6 +15,15 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+## 1.1.45 (beta) — 2026-12-14
+
+- **Popup de impresiones: cancelada a propósito.** El servidor (`AgentPrintStatus`) ahora manda `cancelled` y `reason` por cada impresión. Una impresión con `status: error` y
+  `cancelled: true` (códigos de Bambu `0300400C` y `0500400E`, «La tarea ha sido cancelada») se muestra como `cancelled`: tarjeta gris con ✕, subtítulo «{impresora} · cancelada», 10 s, y no cuenta como problema
+  (no dispara el aviso de error). Nueva clave `print.cancelled` en es/en.
+- **Falla real: motivo en el subtítulo.** Con `status: error` y `reason`, el subtítulo es «{impresora} · {motivo}» (el servidor lo manda cortado a 90 caracteres) en vez del genérico «se detuvo por un problema».
+- Un servidor viejo no manda los campos nuevos y el agente se comporta como antes; un agente viejo ignora los campos nuevos.
+- Rutas de docs actualizadas en README y mensajes (`docs/agente/…`, por la reorganización de `docs/` del server). Sin cambios en `helpers/macos` (no hay que recompilar PrismaNotify).
+
 ## 1.1.44 (beta) — 2026-12-13
 
 - macOS: los avisos del server (terminó, falló o se canceló una impresión; "¿apago el enchufe?") salen como tarjeta del agente con anillo e icono, foto y hasta dos botones (`showMessage` con `actions`, `icon`, `durationMs`; `run.js` `showAlertCard`). Los botones `api` sin campo de texto responden por RESPONSES_DIR + `drainAlertResponses`; sólo los que piden texto (rechazar con motivo) siguen como notificación nativa. El resultado de la respuesta también sale como tarjeta.
