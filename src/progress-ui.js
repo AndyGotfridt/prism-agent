@@ -1278,9 +1278,13 @@ pillPanel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $.
 const pillBg = $.NSVisualEffectView.alloc.initWithFrame($.NSMakeRect(0, 0, PW, PH));
 pillBg.material = $.NSVisualEffectMaterialPopover;
 pillBg.state = $.NSVisualEffectStateActive;
-pillBg.wantsLayer = true;
-pillBg.layer.cornerRadius = PH / 2;
-pillBg.layer.masksToBounds = true;
+// Redondeado con una máscara (no con el layer): así la sombra del sistema sigue la forma y no deja las puntas cuadradas.
+const pillMask = $.NSImage.alloc.initWithSize($.NSMakeSize(PW, PH));
+pillMask.lockFocus;
+$.NSColor.blackColor.setFill;
+$.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(0, 0, PW, PH), PH / 2, PH / 2).fill;
+pillMask.unlockFocus;
+pillBg.maskImage = pillMask;
 pillPanel.contentView = pillBg;
 function pillText(x, y, w, h, font, color) {
     const l = $.NSTextField.labelWithString($(''));
@@ -1310,6 +1314,7 @@ pillButton($.NSMakeRect(0, 0, PW, PH), '', 'pillClicked:');
 // Botón redondo para cerrar, como el de las notificaciones de macOS: círculo suave con una x fina.
 const pillClose = pillButton($.NSMakeRect(7, PH - 23, 16, 16), '', 'pillClosed:');
 pillClose.imagePosition = $.NSImageOnly;
+pillClose.hidden = true;
 function closeBadge(dark) {
     const img = $.NSImage.alloc.initWithSize($.NSMakeSize(16, 16));
     img.lockFocus;
@@ -1334,6 +1339,7 @@ let pillData = null;
 let pillKey = '';
 let pillDismissed = '';
 let pillVisible = false;
+let pillCloseAllowed = false;
 
 function hidePill() {
     if (pillVisible) { pillPanel.orderOut(null); pillVisible = false; }
@@ -1366,8 +1372,14 @@ function updatePill(p) {
         pillThumb.image = thumb;
         pillRing.image = ringImage(44, p.pct, p.tone, p.icon, 20);
         pillClose.image = closeBadge(dark);
-        pillClose.hidden = p.until !== null && p.action !== 'none';
+        pillCloseAllowed = p.until === null || p.action === 'none';
+        pillPanel.invalidateShadow; // la sombra se recalcula con el contenido nuevo
     }
+    // La X aparece sólo con el mouse encima de la píldora (como en las notificaciones de macOS).
+    const m = $.NSEvent.mouseLocation;
+    const f = pillPanel.frame;
+    const hover = m.x >= f.origin.x && m.x <= f.origin.x + f.size.width && m.y >= f.origin.y && m.y <= f.origin.y + f.size.height;
+    pillClose.hidden = !(pillCloseAllowed && hover);
     if (!pillVisible) {
         pillPanel.orderFrontRegardless;
         pillVisible = true;
