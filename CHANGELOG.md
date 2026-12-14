@@ -15,6 +15,11 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+## 1.1.49 (beta) — 2026-12-14
+
+- Arregla la 1.1.48 en macOS: el auxiliar del ícono caía al arrancar (`image returned from _cornerMask must have a resizing mode of NSImageResizingModeStretch`) por la máscara de imagen (`maskImage`) de la píldora, el popup y la ventanita. Vuelve el redondeo por layer (`cornerRadius` + `masksToBounds`); la sombra se sigue recalculando con `invalidateShadow`.
+- Lección: probar el auxiliar de macOS antes de publicar (extraer `MAC_SCRIPT` y correrlo con `osascript -l JavaScript`).
+
 ## 1.1.48 (beta) — 2026-12-14
 
 - macOS: los avisos cortos (`notify()` sin botones ni foto, título ≤ 30 y texto ≤ 42 caracteres) salen como píldora (`PrintStatus.showNotice`, `setNoticeSink` registrado en run.js y en la demo); los largos o con botones siguen en la ventanita.
