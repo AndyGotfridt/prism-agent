@@ -15,6 +15,14 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+## 1.1.48 (beta) — 2026-12-14
+
+- macOS: los avisos cortos (`notify()` sin botones ni foto, título ≤ 30 y texto ≤ 42 caracteres) salen como píldora (`PrintStatus.showNotice`, `setNoticeSink` registrado en run.js y en la demo); los largos o con botones siguen en la ventanita.
+- macOS: la X de la píldora es un botón redondo que aparece sólo con el mouse encima (chequeo en cada tick). Máscara de imagen en lugar de layer con `cornerRadius` en la píldora, el popup de impresiones y la ventanita vieja (`roundedMask`, sin puntas en la sombra).
+- Error de impresión: tocar o cerrar la píldora lo marca como visto (`PrintStatus.acknowledge`) y el ícono vuelve a lo normal hasta que la impresora cambie de estado. La X además llama a `POST /prints/{id}/clear-error` (MQTT `clean_print_error` + `uiop`, servidor ≥ commit 91e796cf).
+- Demo: escenarios `notices` y `print`; la demo por terminal arma su propio estado de píldoras.
+- Windows y Linux: sin cambios.
+
 ## 1.1.47 (beta) — 2026-12-14
 
 - macOS: «Hay una versión nueva» ya no abre un diálogo con botones: es una píldora del ícono (`PrintStatus.showUpdateAvailable`, 10 min) que al tocarla actualiza (acción `update`). Se anuncia una vez por versión (snooze de 24 h); «Buscar actualizaciones» del menú actualiza directo.
