@@ -66,7 +66,7 @@
   "drive.remove_q": "¿Querés dejar de sincronizar «{name}»?",
   "drive.remove_up": "Los archivos que ya están en Google Drive no se modificarán.",
   "drive.resume": "Reanudar",
-  "drive.scanning": "Revisando la carpeta… {n} archivos revisados",
+  "drive.scanning": "Verificando la carpeta… {n} archivos verificados",
   "drive.sync_now": "Sincronizar ahora",
   "drive.sync_title": "Sincronización con Google Drive",
   "drive.synced": "sincronizados",
