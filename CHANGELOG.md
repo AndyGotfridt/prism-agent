@@ -15,6 +15,14 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+## 1.1.46 (beta) — 2026-12-14
+
+- macOS: el avance de Drive se ve como una impresión (anillo del ícono, píldora y tarjeta en el popup) en vez de la ventanita aparte.
+- macOS: mientras se verifica un archivo subido, la tarjeta, la fila del popup y el ícono de la barra muestran una lupa (`magnifyingglass` / `doc.text.magnifyingglass`) en vez de la flecha de subida.
+- macOS: la ventanita de avisos parte el texto en renglones (hasta 5) y crece hacia abajo en vez de cortarlo con «…» (`measureText` / `applyHeight` en `progress-ui.js`).
+- Un 3MF sin G-code (proyecto sin slicear) se avisa con título propio, «El archivo no está sliceado», y con qué hacer. Se reconoce por el texto del error del servidor.
+- Windows y Linux (popup con tarjetas, anillo y píldora) quedan fuera de esta versión: siguen en la rama `ui-windows`.
+
 ## 1.1.45 (beta) — 2026-12-14
 
 - **Popup de impresiones: cancelada a propósito.** El servidor (`AgentPrintStatus`) ahora manda `cancelled` y `reason` por cada impresión. Una impresión con `status: error` y
