@@ -39,6 +39,7 @@ const UPLOADED_DIR = 'success';
 const ERROR_DIR = 'error';
 const AUTH_RETRY_MS = 60_000;
 const COMMANDS_EVERY_MS = 10_000;
+const SENDING_EVERY_MS = 2_000;
 /** HEXPRINT_AGENT_BRIDGE_ONLY=1 (contenedor del puente): sólo puente; sin bandeja del slicer ni carpetas a Drive. */
 const BRIDGE_ONLY = process.env.HEXPRINT_AGENT_BRIDGE_ONLY === '1';
 const HOUR_MS = 60 * 60 * 1000;
@@ -503,7 +504,7 @@ class Agent {
     async commandsLoop() {
         // La primera vuelta sin esperar: los contadores del ícono aparecen apenas arranca.
         for (let first = true; ; first = false) {
-            if (!first) await sleep(COMMANDS_EVERY_MS);
+            if (!first) await sleep(this.printStatus.sends.length > 0 ? SENDING_EVERY_MS : COMMANDS_EVERY_MS); // mientras se envía una impresión, se mira más seguido
             if (this.blocked || this.picking) continue;
 
             let pick;
@@ -516,8 +517,9 @@ class Agent {
             let bridge;
             let updateCommand;
             let prints;
+            let sends;
             try {
-                ({ data: { pick_folder: pick, demo, counts, autostart, send_log: sendLog, alerts, drive_sync: driveSync, bridge, update: updateCommand, prints } } = await this.api.get('/commands'));
+                ({ data: { pick_folder: pick, demo, counts, autostart, send_log: sendLog, alerts, drive_sync: driveSync, bridge, update: updateCommand, prints, sends } } = await this.api.get('/commands'));
             } catch (err) {
                 if (err instanceof ApiError && err.status === 402) this.blockForSubscription(err);
                 this.printStatus.clear();
@@ -528,6 +530,7 @@ class Agent {
             if (!BRIDGE_ONLY) {
                 const before = JSON.stringify(this.printState());
                 if (!this.demoRunning) this.printStatus.update(prints); // la demo de impresiones maneja ese estado ella sola
+                this.printStatus.updateSends(sends);
                 // La foto de la placa para el popup (sólo macOS): se baja una vez por impresión.
                 const thumbs = await this.syncPrintThumbs(prints);
                 if (thumbs || JSON.stringify(this.printState()) !== before) this.refreshTray();
@@ -1226,6 +1229,9 @@ class Agent {
                     const url = this.printStatus.url(id); // antes de marcar el error como visto: después ya no está en la lista
                     this.printStatus.acknowledge(Number(id) || id);
                     this.refreshTray();
+                    openUrl(url && new URL(url).origin === new URL(base).origin ? url : `${base}/monitor`);
+                } else if (action.startsWith('send:')) {
+                    const url = this.printStatus.sendUrl(action.slice(5));
                     openUrl(url && new URL(url).origin === new URL(base).origin ? url : `${base}/monitor`);
                 } else if (action.startsWith('recent:')) {
                     const url = this.recent[Number(action.slice(7))]?.url;

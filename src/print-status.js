@@ -1,4 +1,5 @@
 import { language, t } from './i18n.js';
+import { formatMb } from './format.js';
 
 /**
  * Avance de las impresiones (`prints` de GET /commands) para el ícono de la barra de menú: el
@@ -64,19 +65,24 @@ export class PrintStatus {
         this.card = null;
         this.notice = null; // aviso corto suelto (ej. «Estás al día»): manda sobre lo demás hasta que vence
         this.thumbs = {}; // thumb_key → ruta local de la foto (la baja run.js)
+        this.sends = []; // envíos a impresora en curso (`sends` de GET /commands): del botón Imprimir hasta que arranca
         this.uploads = new Map(); // nombre → { name, phase, pct, queued, status, at, doneAt }
     }
 
     /** Sin sesión o sin conexión: no hay nada confiable que mostrar. */
     clear() {
         this.prints = [];
+        this.sends = [];
         this.card = null;
     }
 
     update(prints, now = Date.now()) {
         this.prints = (Array.isArray(prints) ? prints : []).flatMap((raw) => {
             const before = this.memory.get(raw.id);
-            const title = raw.title || before?.title || raw.printer;
+            // El título de antes sólo sirve para el aviso de fin (el servidor ya no tiene la impresión); en una impresión en
+            // curso nunca se reutiliza: sería el de OTRA (la anterior de esa impresora) con el avance de ésta.
+            const ended = ['done', 'cancelled'].includes(raw.status) || (raw.status === 'error' && !raw.title);
+            const title = raw.title || (ended ? before?.title : null) || raw.printer;
             // Cancelada a propósito (el servidor la marca): no es una falla, tiene su propio aviso y no cuenta como problema.
             const print = { ...raw, status: raw.cancelled && raw.status === 'error' ? 'cancelled' : raw.status, title, percent: Math.max(0, Math.min(100, Math.round(raw.percent ?? 0))) };
             const changed = before?.status !== print.status;
@@ -94,6 +100,29 @@ export class PrintStatus {
             return acked ? [] : [print];
         });
         this.seeded = true;
+    }
+
+    /** Envíos a impresora en curso. Un envío que ya no está en la lista terminó (o falló: eso lo avisa la web). */
+    updateSends(sends) {
+        this.sends = (Array.isArray(sends) ? sends : []).map((s) => ({
+            id: s.id,
+            title: String(s.title ?? s.printer ?? ''),
+            printer: String(s.printer ?? ''),
+            label: String(s.label ?? ''),
+            pct: Number.isFinite(s.percent) ? Math.max(0, Math.min(100, Math.round(s.percent))) : null,
+            sent: Number(s.bytes_sent) || 0,
+            total: Number(s.bytes_total) || 0,
+            stalled: s.stalled === true,
+            url: s.url ?? null,
+        }));
+    }
+
+    /** Texto de una tarjeta de envío: impresora, etapa y, si ya sube, cuánto va. */
+    static sendSub(s) {
+        const bytes = s.total > 0 ? ` · ${formatMb(s.sent)} / ${formatMb(s.total)}` : '';
+        const label = s.stalled ? t('send.stalled') : s.label;
+
+        return [s.printer, label].filter(Boolean).join(' · ') + (s.stalled ? '' : bytes);
     }
 
     /** El error de esa impresora ya se vio: el ícono vuelve a lo normal hasta que cambie de estado. */
@@ -244,6 +273,12 @@ export class PrintStatus {
     /** Lo que muestra el ícono: primero un problema, si no la que termina antes. */
     live(now = Date.now()) {
         const active = this.prints.filter((p) => ACTIVE.includes(p.status));
+        if (active.length === 0 && this.sends.length > 0) {
+            const known = this.sends.filter((s) => s.pct !== null);
+            const pct = known.length > 0 ? Math.round(known.reduce((n, s) => n + s.pct, 0) / known.length) : 0;
+
+            return { symbol: 'printer.fill', tone: 'blue', pct, label: known.length > 0 ? `${pct}%` : '' };
+        }
         if (active.length === 0) {
             const uploads = this.uploadsRunning(now);
             if (uploads.length > 0) {
@@ -305,7 +340,19 @@ export class PrintStatus {
      * Encabezado del popup según lo que haya: todo con problema, todo pausado, o en curso (con cuántas y cuándo terminan).
      * @returns {{ title: string, sub: string, pct: number, tone: string, icon: string|null }}
      */
-    popupHeader(prints, uploads, now) {
+    popupHeader(prints, uploads, now, sends = []) {
+        if (prints.length === 0 && sends.length > 0) {
+            const known = sends.filter((s) => s.pct !== null);
+            const pct = known.length > 0 ? Math.round(known.reduce((n, s) => n + s.pct, 0) / known.length) : 0;
+
+            return {
+                title: t('send.menu_title'),
+                sub: sends.length > 1 ? t('send.total', { count: sends.length }) : sends[0].title,
+                pct,
+                tone: 'blue',
+                icon: known.length > 0 ? null : 'arrow.up',
+            };
+        }
         if (prints.length === 0 && uploads.length === 0) {
             return { title: t('print.none'), sub: t('print.none_hint'), pct: 0, tone: 'gray', icon: 'printer.fill' };
         }
@@ -353,7 +400,17 @@ export class PrintStatus {
         const uploads = this.liveUploads(now).filter((u) => u.status === 'running');
         const sorted = [...active].sort((a, b) => (a.remaining_minutes ?? Infinity) - (b.remaining_minutes ?? Infinity));
         const single = active.length === 1;
+        const sends = this.sends;
         const rows = [
+            ...sends.map((s) => ({
+                action: `send:${s.id}`,
+                title: s.title,
+                sub: PrintStatus.sendSub(s),
+                pct: s.pct ?? 0,
+                tone: s.stalled ? 'orange' : 'blue',
+                icon: s.pct === null ? 'arrow.up' : null,
+                thumb: null,
+            })),
             ...sorted.map((p) => ({
                 action: `print:${p.id}`,
                 title: p.title,
@@ -375,7 +432,7 @@ export class PrintStatus {
         ];
 
         return {
-            ...this.popupHeader(active, uploads, now),
+            ...this.popupHeader(active, uploads, now, sends),
             items: rows.slice(0, MAX_POPUP),
             more: Math.max(0, rows.length - MAX_POPUP),
             moreLabel: rows.length > MAX_POPUP ? t('print.more', { count: rows.length - MAX_POPUP }) : '',
@@ -390,6 +447,12 @@ export class PrintStatus {
         const uploads = this.uploadsRunning(now);
 
         return [
+            ...(this.sends.length > 0
+                ? [
+                    { label: t('send.menu_title'), disabled: true },
+                    ...this.sends.map((s) => ({ id: `send:${s.id}`, label: `${s.pct === null ? '' : `${s.pct}% · `}${s.title} · ${PrintStatus.sendSub(s)}`, icon: 'upload' })),
+                ]
+                : []),
             ...(active.length > 0
                 ? [
                     { label: t('print.menu_title'), disabled: true },
@@ -403,6 +466,10 @@ export class PrintStatus {
                 ]
                 : []),
         ];
+    }
+
+    sendUrl(id) {
+        return this.sends.find((s) => String(s.id) === String(id))?.url ?? null;
     }
 
     url(id) {
