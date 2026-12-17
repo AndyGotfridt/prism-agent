@@ -31,6 +31,8 @@ export class MqttLink {
         this.lastPushAt = null; // ms del último pushall publicado
         this.silentLoggedAt = 0;
         this.watchTimer = null;
+        this.firmware = null; // versión de firmware (módulo `ota` de get_version), p. ej. «01.08.02.00»
+        this.firmwareTimer = null;
     }
 
     /** Diagnóstico temporal (1.1.23): qué pasa con el MQTT de cada impresora. Sacar cuando se entienda el «sin conexión». */
@@ -68,6 +70,10 @@ export class MqttLink {
                 if (err) this.error = `No se pudo suscribir: ${err.message}`;
             });
             this.pushAll();
+            this.askFirmware();
+            clearInterval(this.firmwareTimer);
+            this.firmwareTimer = setInterval(() => this.askFirmware(), 6 * 3600 * 1000); // cambia poco: cada 6 h alcanza
+            this.firmwareTimer.unref?.();
             clearInterval(this.pushTimer);
             this.pushTimer = setInterval(() => this.pushAll(), Math.max(10, this.printer.pushall_interval ?? 30) * 1000);
             this.pushTimer.unref?.();
@@ -91,7 +97,14 @@ export class MqttLink {
         this.client.on('message', (_topic, payload) => {
             let print;
             try {
-                print = JSON.parse(payload.toString()).print;
+                const msg = JSON.parse(payload.toString());
+                const version = firmwareFromInfo(msg.info);
+                if (version) {
+                    if (version !== this.firmware) this.onChange();
+                    this.firmware = version;
+                    return;
+                }
+                print = msg.print;
             } catch {
                 return;
             }
@@ -124,6 +137,12 @@ export class MqttLink {
                 warn(`Puente: «${name}» no conecta por MQTT (${ip}:8883): ${this.error}${err.code ? ` [${err.code}]` : ''}`);
             }
         });
+    }
+
+    /** Pide la versión de firmware: la impresora contesta en el mismo tópico de reporte con `info.module[]`. */
+    askFirmware() {
+        if (!this.client?.connected) return;
+        this.client.publish(`device/${this.printer.serial}/request`, JSON.stringify({ info: { sequence_id: String(Math.floor(Date.now() / 1000)), command: 'get_version' } }), { qos: 0 });
     }
 
     pushAll() {
@@ -200,12 +219,13 @@ export class MqttLink {
     }
 
     summary() {
-        return { id: this.printer.id, connected: this.connected, last_report_at: this.lastReportAt, error: this.connected ? null : this.error };
+        return { id: this.printer.id, connected: this.connected, last_report_at: this.lastReportAt, error: this.connected ? null : this.error, firmware: this.firmware };
     }
 
     stop() {
         clearInterval(this.pushTimer);
         clearInterval(this.watchTimer);
+        clearInterval(this.firmwareTimer);
         this.pushTimer = null;
         this.client?.end(true);
         this.client = null;
@@ -213,4 +233,12 @@ export class MqttLink {
         this.connected = false;
         this.state = {};
     }
+}
+
+/** Versión de firmware dentro de un `info` de get_version (módulo `ota`), o null si no es esa respuesta. */
+function firmwareFromInfo(info) {
+    if (!info || info.command !== 'get_version' || !Array.isArray(info.module)) return null;
+    const ota = info.module.find((m) => m?.name === 'ota');
+
+    return /^\d{2}(\.\d{2}){3}$/.test(ota?.sw_ver ?? '') ? ota.sw_ver : null;
 }
