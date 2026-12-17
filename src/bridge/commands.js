@@ -19,7 +19,8 @@ const POLL_WITHOUT_BELL_MS = 2_000;
 const MAX_IN_FLIGHT = 8;
 const MAX_PAYLOAD_BYTES = 256 * 1024;
 /** Raíces del JSON que la impresora entiende; cualquier otra cosa se rechaza. */
-const ALLOWED_ROOTS = new Set(['print', 'pushing', 'system', 'info', 'camera', 'xcam']);
+const ALLOWED_ROOTS = new Set(['print', 'pushing', 'system', 'info', 'camera', 'xcam', 'upgrade']);
+const FIRMWARE_HOSTS = new Set(['public-cdn.bblmw.com', 'upgrade-file.bambulab.com']);
 
 /** @param {unknown} payload */
 export function validatePayload(payload) {
@@ -27,8 +28,33 @@ export function validatePayload(payload) {
     const keys = Object.keys(payload);
     if (keys.length === 0 || keys.some((k) => !ALLOWED_ROOTS.has(k))) return 'El comando tiene una sección que el puente no acepta';
     if (Buffer.byteLength(JSON.stringify(payload)) > MAX_PAYLOAD_BYTES) return 'El comando es demasiado grande';
+    if ('upgrade' in payload) return validateUpgrade(payload);
 
     return null;
+}
+
+/**
+ * `upgrade` es la raíz con la que Bambu Studio manda a instalar un firmware. Acá sólo se deja pasar `start` del módulo `ota`, solo en el
+ * comando (sin otras raíces) y con un `.zip` de la descarga oficial de Bambu o un `.zip` que ya está en la tarjeta SD (`ftp:///nombre.zip`).
+ *
+ * @param {Record<string, any>} payload
+ */
+function validateUpgrade(payload) {
+    const u = payload.upgrade;
+    if (Object.keys(payload).length !== 1 || !u || typeof u !== 'object') return 'El comando de actualización no es válido';
+    if (u.command !== 'start' || u.module !== 'ota') return 'Sólo se acepta iniciar la actualización del firmware (ota)';
+    if (!/^\d{2}(\.\d{2}){3}$/.test(String(u.version ?? ''))) return 'La versión del firmware no es válida';
+
+    const url = String(u.url ?? '');
+    if (/^ftp:\/\/\/[A-Za-z0-9._-]+\.zip$/.test(url)) return null;
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol === 'https:' && FIRMWARE_HOSTS.has(parsed.hostname) && /^\/upgrade\/device\/[A-Za-z0-9._/-]+\.zip$/.test(parsed.pathname)) return null;
+    } catch {
+        // cae al rechazo de abajo
+    }
+
+    return 'El firmware tiene que ser de la descarga oficial de Bambu o un .zip de la tarjeta SD';
 }
 
 export class CommandRunner {
