@@ -15,7 +15,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
-## Sin publicar
+## 1.1.55 (beta) — 2026-12-17
 
 - **Puente: acepta `upgrade.start`.** `validatePayload` suma la raíz `upgrade`, pero sólo el comando `start` del módulo `ota`, solo (sin otras raíces), con versión `NN.NN.NN.NN` y un `.zip` de la CDN oficial de Bambu (`public-cdn.bblmw.com` / `upgrade-file.bambulab.com`, ruta `/upgrade/device/….zip`, https) o un `.zip` de la tarjeta SD (`ftp:///nombre.zip`). Es el experimento `bambu:firmware-install` del server; lo demás de `upgrade` (confirmaciones, `ams`, etc.) se sigue rechazando.
 
