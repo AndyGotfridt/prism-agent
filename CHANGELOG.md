@@ -15,7 +15,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
-## Sin publicar
+## 1.1.54 (beta) — 2026-12-17
 
 - **Puente: firmware directo de la CDN de Bambu.** `ftp.put` acepta `cdn: {url}` (sólo `public-cdn.bblmw.com` y `upgrade-file.bambulab.com`, ruta `/upgrade/device/….zip`, sin seguir redirecciones): el agente baja el `.zip` y lo sube por FTPS sin pasar por el server. Informa la capacidad `cdn_direct`.
 - **No actualizarse en medio de una impresión.** `applyUpdate` (y la pregunta de `maybeUpdate`) esperan mientras alguna impresora del puente esté imprimiendo, preparando o en pausa (`Bridge.printingNow()`); vale también para actualizaciones obligatorias y para «Actualizar ahora». Avisa en el log cada 10 min mientras espera.
