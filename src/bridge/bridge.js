@@ -131,8 +131,8 @@ export class Bridge {
             .filter((n) => n && n.family === 'IPv4' && !n.internal)
             .map((n) => n.address);
 
-        // `caps`: lo que este puente sabe hacer más allá de lo básico. `drive_direct` = bajar un archivo directo de Google Drive (ftp.put con `drive`).
-        return { version: VERSION, platform: platform(), caps: ['drive_direct'], ips, printers: [...this.links.values()].map((l) => l.summary()) };
+        // `caps`: lo que este puente sabe hacer más allá de lo básico. `drive_direct` = bajar un archivo directo de Google Drive (ftp.put con `drive`); `cdn_direct` = bajar un firmware directo de la CDN de Bambu (ftp.put con `cdn`).
+        return { version: VERSION, platform: platform(), caps: ['drive_direct', 'cdn_direct'], ips, printers: [...this.links.values()].map((l) => l.summary()) };
     }
 
     writeStatus(now) {

@@ -252,21 +252,36 @@ export class FtpService {
         // Dos orígenes: el server (token de un solo uso) o, con el archivo guardado en el Drive del cliente, Google directo
         // (el server manda el id y un token de acceso de ~1 h; el archivo no pasa por el server).
         const drive = cmd.payload?.drive ?? null;
+        // Tercer origen: firmware de la CDN de Bambu (sin credenciales; sólo hosts y rutas de firmware conocidos).
+        const cdn = cmd.payload?.cdn ?? null;
         const token = String(cmd.payload?.token ?? '');
         if (drive) {
             if (!/^[A-Za-z0-9_-]{10,200}$/.test(String(drive.file_id ?? ''))) throw new Error('Archivo de Drive inválido');
             if (!/^[A-Za-z0-9._~+/=-]{20,4096}$/.test(String(drive.access_token ?? ''))) throw new Error('Acceso a Drive inválido');
+        } else if (cdn) {
+            let u;
+            try {
+                u = new URL(String(cdn.url ?? ''));
+            } catch {
+                throw new Error('Link de firmware inválido');
+            }
+            if (u.protocol !== 'https:' || !['public-cdn.bblmw.com', 'upgrade-file.bambulab.com'].includes(u.hostname) || !/^\/upgrade\/device\/[A-Za-z0-9._/-]+\.zip$/.test(u.pathname)) {
+                throw new Error('El link de firmware no es de la descarga oficial de Bambu');
+            }
         } else if (!/^[A-Za-z0-9]{20,100}$/.test(token)) throw new Error('Token de archivo inválido');
 
         const tmp = join(tmpdir(), `prisma-bridge-put-${cmd.id}.part`);
         try {
+            const origin = drive ? 'de Google Drive' : cdn ? 'de Bambu' : 'del server';
             const res = drive
                 ? await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(drive.file_id)}?alt=media`, { headers: { Authorization: `Bearer ${drive.access_token}` } })
-                : await api.request('GET', `/bridge/files/${token}`, { raw: true });
-            if (!res.ok || !res.body) throw new Error(drive ? `Google Drive no entregó el archivo (HTTP ${res.status})` : `El server no entregó el archivo (HTTP ${res.status})`);
+                : cdn
+                  ? await fetch(String(cdn.url), { redirect: 'error' })
+                  : await api.request('GET', `/bridge/files/${token}`, { raw: true });
+            if (!res.ok || !res.body) throw new Error(`${drive ? 'Google Drive' : cdn ? 'Bambu' : 'El server'} no entregó el archivo (HTTP ${res.status})`);
             const declared = Number(cmd.payload?.size) || Number(res.headers.get('content-length')) || 0;
 
-            log(`Puente: bajando «${remote}» ${drive ? 'de Google Drive' : 'del server'} (${Math.round(declared / 1024 / 1024)} MB)`);
+            log(`Puente: bajando «${remote}» ${origin} (${Math.round(declared / 1024 / 1024)} MB)`);
             const downProgress = this.progressReporter(api, cmd.id, 'download');
             await downProgress(0, declared, true);
             let got = 0;
@@ -281,7 +296,7 @@ export class FtpService {
             });
             await pipeline(Readable.fromWeb(res.body), counter, createWriteStream(tmp));
             const expected = statSync(tmp).size;
-            if (declared && expected !== declared) throw new Error(`Se bajaron ${expected} bytes ${drive ? 'de Drive' : 'del server'} y se esperaban ${declared}`);
+            if (declared && expected !== declared) throw new Error(`Se bajaron ${expected} bytes ${drive ? 'de Drive' : cdn ? 'de Bambu' : 'del server'} y se esperaban ${declared}`);
             if (md5 && md5.digest('hex') !== String(drive.md5).toLowerCase()) throw new Error('El archivo que bajó de Drive llegó distinto de lo guardado');
 
             const progress = this.progressReporter(api, cmd.id, 'upload');
