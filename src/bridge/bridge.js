@@ -125,6 +125,11 @@ export class Bridge {
         }
     }
 
+    /** Nombres de las impresoras de este puente que están imprimiendo, preparando o en pausa (para no actualizar el agente en medio de un trabajo). */
+    printingNow() {
+        return [...this.links.values()].filter((l) => l.active).map((l) => l.printer.name);
+    }
+
     info() {
         const ips = Object.values(networkInterfaces())
             .flat()

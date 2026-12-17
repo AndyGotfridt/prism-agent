@@ -654,7 +654,7 @@ class Agent {
         const mandatory = required || this.update.mandatory === true || this.autoUpdate;
         if (isSnoozed(latest, { onlyFailed: mandatory }) && !force) return;
         // Se pregunta con el agente quieto: subiendo, la ventanita está mostrando el progreso.
-        if (!mandatory && (this.busy || this.queue.length > 0 || this.picking)) return;
+        if (!mandatory && (this.busy || this.queue.length > 0 || this.picking || this.bridge.printingNow().length > 0)) return;
 
         this.updating = true;
         try {
@@ -701,7 +701,17 @@ class Agent {
     async applyUpdate(latest) {
         const verb = changeVerb(latest);
         try {
-            while (this.busy || this.queue.length > 0 || this.picking) await sleep(2000);
+            // Nunca se reinicia el agente en medio de una impresión: el puente es quien reporta, avisa y cierra los trabajos. Se espera
+            // a que todas las impresoras de este puente estén libres (puede ser horas); la actualización queda lista para después.
+            let waitedLogAt = 0;
+            while (this.busy || this.queue.length > 0 || this.picking || this.bridge.printingNow().length > 0) {
+                const printing = this.bridge.printingNow();
+                if (printing.length > 0 && Date.now() - waitedLogAt > 10 * 60_000) {
+                    waitedLogAt = Date.now();
+                    log(`Update to ${latest} on hold: printing on ${printing.join(', ')}`);
+                }
+                await sleep(5000);
+            }
 
             log(`Updating to ${latest}`);
             this.updateProgress = { version: latest, pct: null, detail: 'Bajando la versión nueva' };
