@@ -15,6 +15,12 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+## 1.1.53 (beta) — 2026-12-17
+
+- **Puente: versión de firmware.** `src/bridge/mqtt-link.js` pide `get_version` al conectar y cada 6 h, lee el módulo `ota` de
+  `info.module[]` (`sw_ver`) y lo guarda en `firmware`. `summary()` lo suma y viaja al server en `info.printers[].firmware`
+  junto a cada reporte o latido; `BridgeController::touch()` lo guarda en `printers.firmware_version`.
+
 ## 1.1.52 (beta) — 2026-12-16
 
 - Popup/menú/anillo: muestran los envíos a impresora en curso (`sends` de `GET /commands`: bajando al puente, subiendo, pidiendo el inicio) desde que se toca Imprimir, con título, etapa, MB y barra; tocar la fila abre el trabajo (`send:ID`). Mientras hay un envío se consulta cada 2 s (`SENDING_EVERY_MS`) en vez de cada 10 s. Requiere el server con `AgentPrintStatus::sends()` desplegado.
