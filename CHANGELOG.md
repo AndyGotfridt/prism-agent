@@ -6,7 +6,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 
 ## Cómo se numera
 
-- Serie **1.1.x**, sumando de a un patch.
+- Serie **1.0.x**, sumando de a un patch. El 23/12/2026 se reinició la numeración: el código que venía como 1.1.55 pasó a ser la **1.0.0** (se borraron las versiones y los tags anteriores; el servidor ya no exige 1.1.x para ninguna función).
 - **Las betas siguen la numeración de producción**: la próxima beta es siempre **mayor que la versión de la rama
   `production`** (la Estable) y que cualquier versión ya publicada; nunca se repite un número. Al promover una beta a
   Estable es la misma versión (no se vuelve a armar), y `production` queda igual a lo promovido.
@@ -14,6 +14,13 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
   `.agents/skills/`).
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
+
+
+## 1.0.0 (beta) — 2026-12-23
+
+Reinicio de la numeración (el código es el de la 1.1.55, más la pantalla nueva con rail, la bienvenida como asistente y la paleta HexPrint).
+- Las computadoras con una versión mayor vuelven solas a esta (el servidor la marca como obligatoria al publicarla).
+- Antes de publicar: en Super Admin, Agente, Borrar todas las versiones; y borrar los tags viejos del repo.
 
 ## 1.1.55 (beta) — 2026-12-17
 
