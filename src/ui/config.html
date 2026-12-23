@@ -6,19 +6,26 @@
     <title>{{config.title}}</title>
     <link rel="icon" href="favicon.svg">
     <link rel="stylesheet" href="config.css">
-    <link rel="stylesheet" href="brand.css">
+    <script>try{if(localStorage.getItem('hx-rail')==='open')document.documentElement.dataset.rail='open'}catch(e){}</script>
 </head>
 <body>
+<div id="shell">
+<nav id="nav" aria-label="{{config.title}}">
+    <div class="bslot">
+        <div class="brand"><img alt="" src="logo.svg"><div><b>HexPrint</b><small>Agent</small></div></div>
+        <button type="button" class="lnk rtog" id="rtog" aria-label="Menu"></button>
+    </div>
+    <div class="tabs"><a id="tab-home" class="on"></a><a id="tab-slicer"></a><a id="tab-folders"></a><a id="tab-logs"></a><a id="tab-settings"></a></div>
+</nav>
+<div id="sheet">
 <main>
-    <header class="top">
-     <img alt="" src="logo.svg"><b>HexPrint <span>Agent</span></b><i></i>
+    <header class="pagehead">
+     <div class="grow"><h1 id="pageTitle"></h1><p class="sub">{{config.sub}}</p></div>
      <span class="langs">
       <button type="button" data-lang="es">ES</button>
       <button type="button" data-lang="en">EN</button>
      </span>
     </header>
-    <p class="sub">{{config.sub}}</p>
-    <div class="tabs"><a id="tab-home" class="on"></a><a id="tab-slicer"></a><a id="tab-folders"></a><a id="tab-logs"></a><a id="tab-settings"></a></div>
     <div id="msg"></div>
     <section id="view-home">
         <div class="alert" id="hAlert"></div>
@@ -146,6 +153,8 @@
         </div>
     </section>
 </main>
+</div>
+</div>
 <script src="config.js"></script>
 </body>
 </html>

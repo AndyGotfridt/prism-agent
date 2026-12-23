@@ -20,6 +20,7 @@ var ICONS = {
  doc:'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z',
  copy:'M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75',
  inbox:'M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H6.911a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661Z',
+ menu:'M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5',
  up:'M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z'
 };
 function ic(name){
@@ -31,6 +32,8 @@ function ic(name){
   s.appendChild(p); return s;
 }
 function lab(b, icon, text){ b.replaceChildren(ic(icon), document.createTextNode(text)); }
+// Item del rail: icono y nombre (el nombre es el tooltip con el rail cerrado y el texto con el menú abierto).
+function tabLab(a, icon, text){ var s = document.createElement('span'); s.textContent = text; a.replaceChildren(ic(icon), s); }
 // Switch estilo iOS.
 function sw(checked, onchange){
   var w = el('span',{className:'sw'}); var i = el('input',{type:'checkbox',checked:checked});
@@ -189,6 +192,7 @@ var logTimer = null, logLines = [];
 function setTab(t){
   var logs = t === 'logs';
   ['home','slicer','folders','logs','settings'].forEach(function(n){ $('view-'+n).hidden = n !== t; $('tab-'+n).className = n === t ? 'on' : ''; });
+  $('pageTitle').textContent = $('tab-'+t).textContent;
   if(history.replaceState) history.replaceState(null, '', t === 'folders' ? '#drive' : '#' + t);
   if(t === 'slicer') loadSlicer();
   if(t === 'home' || t === 'settings') loadHome();
@@ -282,8 +286,16 @@ $('sSave').onclick = async function(){
   } catch(e){ show(e.message, true); }
 };
 lab($('sPick'),'folder',T['common.choose']); lab($('sSave'),'check',T['common.save']);
-lab($('tab-home'),'home',T['tab.home']); lab($('tab-settings'),'sliders',T['tab.settings']);
-lab($('tab-slicer'),'inbox',T['common.import']); lab($('tab-folders'),'up',T['drive.sync_title']); lab($('tab-logs'),'doc',T['log.tab']);
+tabLab($('tab-home'),'home',T['tab.home']); tabLab($('tab-settings'),'sliders',T['tab.settings']);
+tabLab($('tab-slicer'),'inbox',T['common.import']); tabLab($('tab-folders'),'up',T['drive.sync_title']); tabLab($('tab-logs'),'doc',T['log.tab']);
+var onTab = document.querySelector('#nav .tabs a.on'); if(onTab) $('pageTitle').textContent = onTab.textContent;
+// Botón del menú del rail (se recuerda abierto o cerrado en este navegador).
+$('rtog').replaceChildren(ic('menu'));
+$('rtog').onclick = function(){
+  var open = document.documentElement.dataset.rail !== 'open';
+  if(open) document.documentElement.dataset.rail = 'open'; else delete document.documentElement.dataset.rail;
+  try{ localStorage.setItem('hx-rail', open ? 'open' : 'closed'); }catch(e){}
+};
 lab($('lCopy'),'copy',T['common.copy']); lab($('lRefresh'),'sync',T['common.refresh']);
 lab($('toggleNew'),'folder-plus',T['common.add']); lab($('pick'),'folder',T['common.choose']);
 lab($('mk'),'folder-plus',T['drive.mk']); lab($('create'),'up',T['drive.create']);

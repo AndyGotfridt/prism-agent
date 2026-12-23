@@ -1,5 +1,6 @@
  :root{--b:#e5e7eb;--t:#111827;--m:#6b7280;--p:#111827}
- *{box-sizing:border-box} body{font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--t);background:#f9fafb;margin:0;padding:32px 16px}
+ *{box-sizing:border-box} html{--frame:#111827}
+ body{font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--t);background:var(--frame);margin:0}
  main{max-width:768px;margin:0 auto}
  h1{font-size:18px;font-weight:500;margin:0 0 4px;display:flex;align-items:center;gap:10px}h1 img{width:24px;height:24px}
  .sub{color:#4b5563;margin:0 0 20px;font-size:14px}
@@ -30,9 +31,6 @@
  .sw input:disabled{cursor:default}.sw input:disabled+i{opacity:.5}
  label.opt{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--b);border-radius:8px;font-size:14px;cursor:pointer}
  label.opt:has(input:checked){border-color:#f97316;background:#fff7ed;color:#7c2d12}
- .tabs{display:flex;gap:4px;border-bottom:1px solid var(--b);margin-bottom:16px}
- .tabs a{padding:8px 12px;font-size:14px;color:#6b7280;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
- .tabs a:hover{color:#374151;border-color:#d1d5db}.tabs a.on{color:#111827;font-weight:600;border-color:#f97316}
  .logbox{background:#111827;color:#e5e7eb;border-radius:8px;padding:12px 14px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:60vh;overflow:auto;white-space:pre-wrap;word-break:break-word}
  .logbox .ln{display:block}.logbox .ts{color:#6b7280}.logbox .WARN{color:#fbbf24}.logbox .ERROR{color:#f87171}.logbox .INFO .lv{color:#34d399}
  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
@@ -71,3 +69,51 @@
  .chips button{height:30px;border-radius:999px;text-transform:none;font-size:13px;padding:0 12px}.chips button.on{background:#111827;color:#fff;box-shadow:none}
  .tip{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#e5e7eb;color:#374151;font-size:11px;font-weight:600;cursor:help;vertical-align:1px}
  @media(max-width:560px){.stats3{grid-template-columns:1fr}}
+
+ /* Marco oscuro con rail de iconos y hoja flotante: el mismo lenguaje que el panel de HexPrint (docs/disenos/AGENT-SHELL.md). */
+ #shell{height:100vh;padding:8px 8px 8px 62px;transition:padding .15s}
+ html[data-rail=open] #shell{padding-left:248px}
+ #sheet{height:100%;overflow-y:auto;background:#f9fafb;border-radius:16px;padding:28px 32px 40px;box-shadow:0 0 0 1px rgba(15,23,42,.12),0 8px 30px rgba(0,0,0,.25)}
+ .pagehead{display:flex;align-items:flex-start;gap:16px;margin-bottom:16px}
+ .pagehead h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 0 2px}.pagehead .sub{margin:0}
+ .langs{display:flex;gap:2px;background:#e5e7eb;border-radius:8px;padding:2px;flex:none}
+ .langs button{all:unset;cursor:pointer;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;color:#6b7280}
+ .langs button.on{background:#f97316;color:#111827}
+ #nav{position:fixed;top:0;bottom:0;left:0;width:56px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0;color:#cbd5e1;z-index:30}
+ html[data-rail=open] #nav{width:240px;align-items:stretch;padding:20px 12px 12px}
+ #nav .bslot{position:relative;width:36px;height:36px;margin:2px 0 8px;flex:none}
+ html[data-rail=open] #nav .bslot{width:auto;height:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 12px}
+ #nav .brand{display:flex;align-items:center;gap:12px}
+ #nav .brand img{width:32px;height:32px;flex:none}
+ #nav .brand div{display:none}#nav .brand b{display:block;color:#fff;font-size:14px;line-height:1.1}
+ #nav .brand small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9ca3af}
+ html[data-rail=open] #nav .brand div{display:block}
+ /* Rail cerrado: el botón del menú toma el lugar del logo al pasar el mouse o enfocar. Abierto: cada uno en su lugar. */
+ html:not([data-rail=open]) #nav .bslot .brand{position:absolute;inset:0;justify-content:center;transition:opacity .12s}
+ html:not([data-rail=open]) #nav .bslot .rtog{position:absolute;inset:0;opacity:0;transition:opacity .12s}
+ html:not([data-rail=open]) #nav .bslot:hover .brand,html:not([data-rail=open]) #nav .bslot:focus-within .brand{opacity:0}
+ html:not([data-rail=open]) #nav .bslot:hover .rtog,html:not([data-rail=open]) #nav .bslot:focus-within .rtog{opacity:1}
+ #nav .lnk,#nav .tabs a{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;width:36px;height:36px;padding:0;border:0;border-radius:8px;
+  background:transparent;color:#9ca3af;text-decoration:none;cursor:pointer;font:inherit;font-weight:500;text-transform:none;letter-spacing:0;box-shadow:none;margin:0}
+ #nav .lnk:hover,#nav .tabs a:hover{background:#1f2937;color:#fff}
+ #nav .tabs{display:flex;flex-direction:column;align-items:inherit;gap:4px;width:100%}
+ html:not([data-rail=open]) #nav .tabs{align-items:center}
+ #nav .tabs a.on{background:rgba(249,115,22,.22);color:#fff}
+ #nav .tabs a.on .ic{color:#fdba74}
+ #nav .lnk .ic,#nav .tabs a .ic{width:18px;height:18px;margin:0;flex:none}
+ #nav .tabs a span{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);background:#1f2937;color:#fff;font-size:12px;font-weight:600;
+  padding:5px 8px;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
+ #nav .tabs a:hover span{opacity:1}
+ html[data-rail=open] #nav .tabs a{width:auto;height:auto;padding:8px 12px;justify-content:flex-start;font-size:13.5px;color:#d1d5db}
+ html[data-rail=open] #nav .tabs a.on{color:#fff}
+ html[data-rail=open] #nav .tabs a .ic{width:16px;height:16px}
+ html[data-rail=open] #nav .tabs a span{position:static;transform:none;background:none;padding:0;opacity:1;font-size:13.5px;font-weight:500;color:inherit}
+ @media(max-width:700px){
+  #shell,html[data-rail=open] #shell{padding:8px 8px 64px}#sheet{padding:20px 16px 28px}
+  #nav,html[data-rail=open] #nav{top:auto;bottom:0;left:0;right:0;width:auto;height:56px;flex-direction:row;align-items:center;justify-content:center;padding:8px;gap:6px;background:var(--frame)}
+  #nav .bslot{display:none}
+  #nav .tabs,html:not([data-rail=open]) #nav .tabs,html[data-rail=open] #nav .tabs{flex-direction:row;justify-content:center;width:auto}
+  html[data-rail=open] #nav .tabs a{width:36px;height:36px;padding:0;justify-content:center}
+  #nav .tabs a span,html[data-rail=open] #nav .tabs a span{display:none}
+  html[data-rail=open] #nav .tabs a .ic{width:18px;height:18px}
+ }
