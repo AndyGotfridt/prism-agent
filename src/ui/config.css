@@ -109,17 +109,19 @@
  html[data-rail=open] #nav .tabs a.on{color:#fff}
  html[data-rail=open] #nav .tabs a .ic{width:16px;height:16px}
  html[data-rail=open] #nav .tabs a span{position:static;transform:none;background:none;padding:0;opacity:1;font-size:13.5px;font-weight:500;color:inherit}
- /* Selector de idioma abajo del rail: apilado con el rail cerrado, en fila con el menú abierto. */
+ /* Idioma abajo del rail: cerrado, un botón con el idioma actual que cambia al otro; abierto, ES y EN en fila. */
  #nav .tail{margin-top:auto;display:flex;justify-content:center;width:100%;padding-top:8px}
- #nav .langs{display:flex;flex-direction:column;gap:2px;background:#1f2937;border-radius:8px;padding:2px}
- html[data-rail=open] #nav .langs{flex-direction:row;width:100%}
- #nav .langs button{all:unset;cursor:pointer;box-sizing:border-box;width:32px;text-align:center;font-size:11px;font-weight:600;padding:5px 0;border-radius:6px;color:#d1d5db}
- html[data-rail=open] #nav .langs button{flex:1;width:auto}
+ #nav .ltog{font-size:11px;font-weight:700;letter-spacing:.04em;box-shadow:inset 0 0 0 1px #374151;color:#d1d5db}
+ #nav .ltog:hover{box-shadow:inset 0 0 0 1px #f97316;color:#fff}
+ #nav .langs{display:none;gap:2px;background:#1f2937;border-radius:8px;padding:2px}
+ html[data-rail=open] #nav .ltog{display:none}
+ html[data-rail=open] #nav .langs{display:flex;width:100%}
+ #nav .langs button{all:unset;cursor:pointer;box-sizing:border-box;flex:1;text-align:center;font-size:11px;font-weight:600;padding:6px 0;border-radius:6px;color:#d1d5db}
  #nav .langs button:hover{color:#fff}#nav .langs button.on{background:#f97316;color:#111827}
  #nav .langs button:focus-visible{outline:2px solid #fdba74;outline-offset:1px}
  @media(max-width:700px){
   #nav .tail,html[data-rail=open] #nav .tail{margin:0 0 0 auto;width:auto;padding:0}
-  #nav .langs,html[data-rail=open] #nav .langs{flex-direction:row;width:auto}
+  html[data-rail=open] #nav .ltog{display:flex}html[data-rail=open] #nav .langs{display:none}
   #shell,html[data-rail=open] #shell{padding:8px 8px 64px}#sheet{padding:20px 16px 28px}
   #nav,html[data-rail=open] #nav{top:auto;bottom:0;left:0;right:0;width:auto;height:56px;flex-direction:row;align-items:center;justify-content:center;padding:8px;gap:6px;background:var(--frame)}
   #nav .bslot{display:none}

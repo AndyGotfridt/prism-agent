@@ -289,6 +289,11 @@ lab($('sPick'),'folder',T['common.choose']); lab($('sSave'),'check',T['common.sa
 tabLab($('tab-home'),'home',T['tab.home']); tabLab($('tab-settings'),'sliders',T['tab.settings']);
 tabLab($('tab-slicer'),'inbox',T['common.import']); tabLab($('tab-folders'),'up',T['drive.sync_title']); tabLab($('tab-logs'),'doc',T['log.tab']);
 var onTab = document.querySelector('#nav .tabs a.on'); if(onTab) $('pageTitle').textContent = onTab.textContent;
+// Idioma con el rail cerrado: un botón con el actual que pasa al otro.
+var curLang = document.documentElement.lang;
+$('ltog').textContent = curLang.toUpperCase();
+$('ltog').title = curLang === 'es' ? 'English' : 'Español';
+$('ltog').onclick = function(){ var o = document.querySelector('[data-lang]:not([data-lang="' + curLang + '"])'); if(o) o.click(); };
 // Botón del menú del rail (se recuerda abierto o cerrado en este navegador).
 $('rtog').replaceChildren(ic('menu'));
 $('rtog').onclick = function(){
