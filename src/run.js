@@ -227,9 +227,19 @@ class Agent {
                 user: this.me?.user?.name ?? null,
                 folder: this.config?.watch_folder ?? null,
                 drive: this.driveModule,
+                autostart: autostartEnabled(),
+                popup: readPrefs().drive_progress_popup !== false,
             }),
             onConnected: (url) => this.afterLogin(url),
             onOpenConfig: (tab) => this.openConfig(tab),
+            onSetting: (key, value) => {
+                if (key === 'autostart') {
+                    setAutostart(value, this.baseUrl);
+                } else {
+                    writePrefs({ drive_progress_popup: value });
+                    this.showDriveProgress();
+                }
+            },
         });
         // Pantalla local para dar de alta/ajustar carpetas sin abrir la web (se levanta al abrirla).
         this.configUi = new ConfigUi(() => this.api, {

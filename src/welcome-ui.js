@@ -12,10 +12,11 @@ import { warn } from './log.js';
  */
 export class WelcomeUi {
     /** @param {{ info: () => object, onConnected: (url: string) => Promise<void>, onOpenConfig: (tab: string) => void }} hooks */
-    constructor({ info, onConnected, onOpenConfig }) {
+    constructor({ info, onConnected, onOpenConfig, onSetting }) {
         this.info = info;
         this.onConnected = onConnected;
         this.onOpenConfig = onOpenConfig;
+        this.onSetting = onSetting;
         this.secret = randomBytes(16).toString('hex');
         this.url = null;
         this.busy = false;
@@ -70,7 +71,13 @@ export class WelcomeUi {
                 return this.send(res, 200, { ok: true });
             }
             if (route === 'POST api/open-config') {
-                this.onOpenConfig(body.tab === 'drive' ? 'drive' : 'slicer');
+                this.onOpenConfig({ drive: 'drive', home: 'home' }[body.tab] ?? 'slicer');
+                return this.send(res, 200, { ok: true });
+            }
+            // Ajustes opcionales del último paso del asistente (abrir al encender, ventanita de Drive).
+            if (route === 'POST api/setting') {
+                if (!['autostart', 'popup'].includes(body.key) || typeof body.value !== 'boolean') return this.send(res, 422, { message: 'Ajuste no válido.' });
+                this.onSetting?.(body.key, body.value);
                 return this.send(res, 200, { ok: true });
             }
             // Con sesión no se cambia de taller desde acá: primero hay que cerrarla.
