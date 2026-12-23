@@ -29,7 +29,7 @@ setting('autostart',$('optAuto'));setting('popup',$('optPopup'));
 function paint(s){
  $('error').hidden=!s.error;if(s.error)$('error').textContent=s.error;
  $('flow').hidden=!s.flow;
- if(s.flow){$('img').hidden=!s.flow.qr;if(s.flow.qr)$('img').src=s.flow.qr;$('code').textContent=s.flow.code;$('link').textContent=(s.flow.qr?T['welcome.or_go']:T['welcome.phone_go'])+s.flow.link}
+ if(s.flow){if(s.flow.qr&&!$('qrbox').firstChild){var im=document.createElement('img');im.alt=T['welcome.qr_alt'];im.src=s.flow.qr;$('qrbox').appendChild(im)}if(!s.flow.qr)$('qrbox').textContent='';$('code').textContent=s.flow.code;$('link').textContent=(s.flow.qr?T['welcome.or_go']:T['welcome.phone_go'])+s.flow.link}
  $('connect').disabled=!!s.busy;
  if(!s.connected)return;
  $('okmsg').textContent=T['welcome.connected_as'].replace('{url}',s.url)+(s.user?T['welcome.connected_user'].replace('{user}',s.user):'');
