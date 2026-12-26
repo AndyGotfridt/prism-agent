@@ -16,6 +16,10 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 
 
 
+## 1.0.1 (beta) — 2026-12-26
+
+- Arreglo: el monitor de impresoras a veces mostraba "sin AMS" por unos segundos mientras se cargaba un filamento. La impresora manda avisos parciales y el agente los reemplazaba en vez de sumarlos. Ahora los suma y la lista de unidades se mantiene.
+
 ## 1.0.0 (beta) — 2026-12-23
 
 Reinicio de la numeración (el código es el de la 1.1.55, más la pantalla nueva con rail, la bienvenida como asistente y la paleta HexPrint).

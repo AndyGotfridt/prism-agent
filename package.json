@@ -1,7 +1,7 @@
 {
   "name": "prisma-agent",
   "productName": "HexPrint Agent",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "HexPrint Agent",
   "private": true,
   "type": "module",
