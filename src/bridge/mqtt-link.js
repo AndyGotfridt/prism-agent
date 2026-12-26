@@ -9,6 +9,28 @@ import { log, warn } from '../log.js';
  *
  * El access code vive sólo acá, en memoria: nunca se loguea ni se escribe a disco.
  */
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Mezcla un reporte parcial sobre el acumulado. Con `{...a, ...b}` un `ams` parcial (durante una carga de filamento la
+ * impresora manda sólo `tray_now`/`tray_tar`, sin la lista de unidades) pisaba todo el objeto y el monitor se quedaba
+ * sin AMS hasta el siguiente reporte completo. Las unidades que vienen reemplazan a la suya por id; las que no, se conservan.
+ */
+function mergeReport(acc, delta) {
+    const merged = { ...acc, ...delta };
+    for (const key of ['ams', 'vt_tray', 'vir_slot']) {
+        if (isObject(acc[key]) && isObject(delta[key])) merged[key] = { ...acc[key], ...delta[key] };
+    }
+    if (Array.isArray(acc.ams?.ams) && Array.isArray(delta.ams?.ams)) {
+        const units = new Map();
+        for (const unit of [...acc.ams.ams, ...delta.ams.ams]) {
+            if (isObject(unit)) units.set(String(unit.id ?? units.size), unit);
+        }
+        merged.ams.ams = [...units.values()];
+    }
+    return merged;
+}
+
 export class MqttLink {
     /**
      * @param {{ id: number, name: string, serial: string, lan_ip: string, access_code: string, pushall_interval?: number }} printer
@@ -110,7 +132,7 @@ export class MqttLink {
             }
             if (!print || typeof print !== 'object') return;
             for (const waiter of this.waiters) waiter(print);
-            this.state = { ...this.state, ...print };
+            this.state = mergeReport(this.state, print);
             if (this.lastReportAt === null || Date.now() - this.lastReportAt > 60_000) this.dbg(`reporte recibido (command=${print.command ?? '—'}, gcode_state=${print.gcode_state ?? '—'}), antes silencio de ${this.silentFor()} s`);
             this.lastReportAt = Date.now();
             this.dirty = true;
