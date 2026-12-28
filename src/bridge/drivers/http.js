@@ -28,3 +28,20 @@ export async function getJson(url, { headers = {}, timeoutMs = 6_000 } = {}) {
 
 export const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export const round1 = (v) => (v === null ? null : Math.round(v * 10) / 10);
+
+/** POST JSON a una impresora de la LAN (FlashForge responde siempre 200: el resultado va en `code`). */
+export async function postJson(url, body, { headers = {}, timeoutMs = 6_000 } = {}) {
+    let res;
+    try {
+        res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) {
+        const why = err?.name === 'TimeoutError' ? 'no contestó a tiempo' : 'no se pudo conectar (revisá la IP y que esté prendida)';
+        throw new DriverError(`La impresora ${why}`);
+    }
+    if (!res.ok) throw new DriverError(`La impresora respondió ${res.status}`, { status: res.status });
+    try {
+        return JSON.parse(await res.text());
+    } catch {
+        throw new DriverError('La impresora contestó algo que no es JSON: ¿es la IP de una FlashForge?');
+    }
+}
