@@ -53,6 +53,7 @@ createServer(async (req, res) => {
         if (appkeyAt === null) return json(res, 404, {});
         return Date.now() - appkeyAt > 8_000 ? json(res, 200, { api_key: 'octo-test-key' }) : json(res, 202, {});
     }
+    if (req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<html><title>OctoPrint</title></html>'); } // la página de entrada, sin clave
     if (req.url.startsWith('/webcam/')) return photo(res); // el proxy de OctoPi sirve la cámara sin clave
     if (fault === 'bad-key' || req.headers['x-api-key'] !== 'octo-test-key') return json(res, 403, {});
     const s = current();
@@ -82,6 +83,7 @@ createServer(async (req, res) => {
 // Moonraker (Snapmaker U1) ---------------------------------------------------
 createServer(async (req, res) => {
     if (req.url.startsWith('/webcam/')) return photo(res);
+    if (req.url.startsWith('/server/info')) return json(res, 200, { result: { klippy_state: 'ready', moonraker_version: 'mock' } });
     if (req.url.startsWith('/server/files/metadata')) return json(res, 200, { result: { layer_count: 150, layer_height: 0.2, first_layer_height: 0.2, object_height: 30, estimated_time: 3600 } });
     if (req.url.startsWith('/server/webcams/list')) return json(res, 200, { result: { webcams: [{ name: 'u1', enabled: true, snapshot_url: '/webcam/?action=snapshot' }] } });
     if (req.method === 'POST' && req.url.startsWith('/server/files/upload')) {

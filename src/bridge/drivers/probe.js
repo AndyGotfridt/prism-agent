@@ -14,7 +14,7 @@ export async function probeDriver(payload) {
     const lanIp = String(payload?.lan_ip ?? '').trim();
     const host = lanIp.split(':')[0];
 
-    if (!['octoprint', 'moonraker', 'flashforge'].includes(driver)) throw new Error('Este agente todavía no sabe hablar con esa marca: actualizalo');
+    if (!['octoprint', 'moonraker', 'flashforge', 'creality'].includes(driver)) throw new Error('Este agente todavía no sabe hablar con esa marca: actualizalo');
     if (!host || !isIP(host)) throw new Error('Escribí la IP de la impresora con números, por ejemplo 192.168.1.60');
     if (!isPrivateIp(host) && !['127.0.0.1', '::1'].includes(host)) throw new Error('Esa IP no es de tu red local');
 
