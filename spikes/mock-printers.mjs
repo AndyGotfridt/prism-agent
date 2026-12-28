@@ -181,7 +181,7 @@ const crBoxs = {
     name: 'CFS',
 };
 const crStatus = () => ({
-    model: 'F001', hostname: 'K2-mock', state: CR_STATE[current()], deviceState: hot() ? 1 : 0,
+    model: 'F001', hostname: 'K2-mock', webrtcSupport: process.env.MOCK_WEBRTC === '1' ? 1 : 0, state: CR_STATE[current()], deviceState: hot() ? 1 : 0,
     nozzleTemp: String(hot() ? 218.4 : 24.1), targetNozzleTemp: hot() ? 220 : 0, bedTemp0: String(hot() ? 59.8 : 23.5), targetBedTemp0: hot() ? 60 : 0,
     printProgress: Math.round(progress() * 100), printFileName: current() === 'idle' ? '' : '/usr/data/printer_data/gcodes/soporte_prueba.gcode',
     layer: Math.round(progress() * 120), TotalLayer: 120, printJobTime: Math.round(progress() * 3600), printLeftTime: Math.round((1 - progress()) * 3600),
@@ -215,6 +215,27 @@ crWs.on('connection', (sock) => {
         push();
     });
 });
+// MOCK_WEBRTC=1: la Creality de mentira dice que usa WebRTC y sirve video de prueba (ffmpeg, H264) en 8000 como la real: POST /call/webrtc_local con la oferta SDP en base64.
+if (process.env.MOCK_WEBRTC === '1') {
+    const { createSocket } = await import('node:dgram');
+    const { spawn } = await import('node:child_process');
+    const { RTCPeerConnection, MediaStreamTrack, RtpPacket, RTCRtpCodecParameters } = await import('werift');
+    createServer(async (req, res) => {
+        const raw = await body(req);
+        const { sdp } = JSON.parse(Buffer.from(raw.trim(), 'base64').toString());
+        const pc = new RTCPeerConnection({ codecs: { audio: [], video: [new RTCRtpCodecParameters({ mimeType: 'video/H264', clockRate: 90000, payloadType: 102, rtcpFeedback: [{ type: 'nack' }, { type: 'nack', parameter: 'pli' }], parameters: 'level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f' })] } });
+        const track = new MediaStreamTrack({ kind: 'video' });
+        await pc.setRemoteDescription({ type: 'offer', sdp });
+        pc.addTrack(track);
+        await pc.setLocalDescription(await pc.createAnswer());
+        const pt = pc.getTransceivers()[0].codecs[0]?.payloadType ?? 102;
+        const sock = createSocket('udp4'); const port = 56000 + Math.floor(Math.random() * 3000); sock.bind(port, '127.0.0.1');
+        sock.on('message', (m) => { const p = RtpPacket.deSerialize(m); p.header.payloadType = pt; track.writeRtp(p); });
+        const ff = spawn('ffmpeg', ['-loglevel', 'error', '-re', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=10', '-c:v', 'libx264', '-profile:v', 'baseline', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-g', '10', '-bsf:v', 'dump_extra=freq=keyframe', '-f', 'rtp', '-payload_type', '102', `rtp://127.0.0.1:${port}`]);
+        pc.connectionStateChange.subscribe((s) => { if (['closed', 'disconnected', 'failed'].includes(s)) { ff.kill(); try { sock.close(); } catch { /* ya cerrado */ } } });
+        res.end(Buffer.from(JSON.stringify({ type: 'answer', sdp: pc.localDescription.sdp })).toString('base64'));
+    }).on('error', () => console.log('  (el puerto 8000 está ocupado: sin video WebRTC)')).listen(8000 + OFF, '127.0.0.1');
+}
 crServer.on('error', () => console.log('  (el puerto 9999 está ocupado: sin Creality)')).listen(9999 + OFF, '127.0.0.1');
 
 // Control -------------------------------------------------------------------------

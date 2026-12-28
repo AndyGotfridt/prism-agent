@@ -15,7 +15,8 @@
   "dependencies": {
     "basic-ftp": "^6.2.3",
     "chokidar": "^4.0.3",
-    "mqtt": "^5.16.1"
+    "mqtt": "^5.16.1",
+    "werift": "^0.29.4"
   },
   "scripts": {
     "build": "bash build.sh",
