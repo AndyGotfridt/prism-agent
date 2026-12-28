@@ -37,7 +37,14 @@ const json = (res, code, body) => {
 const body = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => ok(b)); });
 
 // OctoPrint ---------------------------------------------------------------
+let appkeyAt = null;
 createServer((req, res) => {
+    // Plugin Application Keys: el pedido se «acepta» solo a los 8 segundos (en OctoPrint real lo acepta la persona en su pantalla).
+    if (req.url.startsWith('/plugin/appkeys/request')) {
+        if (req.method === 'POST') { appkeyAt = Date.now(); return json(res, 201, { app_token: 'mock-token-12345' }); }
+        if (appkeyAt === null) return json(res, 404, {});
+        return Date.now() - appkeyAt > 8_000 ? json(res, 200, { api_key: 'octo-test-key' }) : json(res, 202, {});
+    }
     if (fault === 'bad-key' || req.headers['x-api-key'] !== 'octo-test-key') return json(res, 403, {});
     const s = current();
     if (req.url.startsWith('/api/job')) {

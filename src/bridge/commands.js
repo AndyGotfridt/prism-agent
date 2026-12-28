@@ -1,6 +1,7 @@
 import { ApiError } from '../api.js';
 import { httpRequest } from './plugs.js';
 import { probeDriver } from './drivers/probe.js';
+import { octoprintAppKey } from './drivers/octoprint-appkey.js';
 import { log, warn } from '../log.js';
 
 /**
@@ -158,6 +159,7 @@ export class CommandRunner {
         if (cmd.type === 'http.request' || cmd.type === 'http.poll') return httpRequest(cmd.payload ?? {});
         // Probar la conexión con una impresora de otra marca antes de guardarla (BETA): no es de una impresora del puente todavía.
         if (cmd.type === 'driver.probe') return probeDriver(cmd.payload ?? {});
+        if (cmd.type === 'driver.appkey') return octoprintAppKey(cmd.payload ?? {});
         // Chequeo de vida del server: con contestar alcanza.
         if (cmd.type === 'bridge.ping') return {};
 
