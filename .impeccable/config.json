@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "src/ui/welcome.html"
+        ],
+        "createdAt": "2026-12-23T04:06:31.578Z",
+        "reason": "Punto de espera del QR: esta ligado a un sondeo real (api/state cada 2 s) que espera la autorizacion del telefono; se apaga con prefers-reduced-motion. Decidido por el asistente, no confirmado por el usuario."
+      }
+    ]
+  }
+}
