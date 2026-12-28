@@ -1,4 +1,4 @@
-import { DriverError, num, postJson, round1 } from './http.js';
+import { DriverError, getJpeg, num, postJson, round1 } from './http.js';
 
 /**
  * FlashForge (Adventurer 5M, 5M Pro, AD5X): `POST :8898/detail` con `serialNumber` y `checkCode` en el cuerpo, y el modo LAN prendido en la
@@ -45,6 +45,16 @@ export class FlashforgeDriver {
         if (code !== 0) throw new DriverError(`La impresora respondió: ${res?.message ?? res?.code ?? 'algo que no entiendo'}`);
 
         return res.detail ?? {};
+    }
+
+    /**
+     * Una foto de la cámara. SIN CONFIRMAR con una impresora real: según la comunidad la AD5X sirve MJPEG en el puerto 8080 (`/?action=stream`);
+     * se prueba la foto suelta del mismo servidor (`/?action=snapshot`, como en mjpg-streamer).
+     */
+    async snapshot() {
+        const host = this.base.replace(/^http:\/\//, '').split(':')[0];
+
+        return getJpeg(`http://${host}:8080/?action=snapshot`);
     }
 
     async probe() {

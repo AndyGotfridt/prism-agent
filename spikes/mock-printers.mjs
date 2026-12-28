@@ -22,6 +22,10 @@ let state = 'idle';
 let fault = 'none';
 let startedAt = Date.now();
 
+// Foto de la «cámara» (un degradé): lo que sirven los tres en sus caminos de cámara.
+const JPEG = Buffer.from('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', 'base64');
+const photo = (res) => { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); res.end(JPEG); };
+
 const CYCLE = ['idle', 'preparing', 'printing', 'finished'];
 const current = () => (auto ? CYCLE[Math.floor((Date.now() - startedAt) / 20_000) % CYCLE.length] : state);
 const progress = () => {
@@ -45,8 +49,10 @@ createServer(async (req, res) => {
         if (appkeyAt === null) return json(res, 404, {});
         return Date.now() - appkeyAt > 8_000 ? json(res, 200, { api_key: 'octo-test-key' }) : json(res, 202, {});
     }
+    if (req.url.startsWith('/webcam/')) return photo(res); // el proxy de OctoPi sirve la cámara sin clave
     if (fault === 'bad-key' || req.headers['x-api-key'] !== 'octo-test-key') return json(res, 403, {});
     const s = current();
+    if (req.url.startsWith('/api/settings')) return json(res, 200, { webcam: { snapshotUrl: 'http://127.0.0.1:5080/webcam/?action=snapshot' } });
     if (req.method === 'POST' && req.url.startsWith('/api/job')) {
         const b = JSON.parse((await body(req)) || '{}');
         if (!['printing', 'paused'].includes(s)) return json(res, 409, {});
@@ -63,6 +69,8 @@ createServer(async (req, res) => {
 
 // Moonraker (Snapmaker U1) ---------------------------------------------------
 createServer((req, res) => {
+    if (req.url.startsWith('/webcam/')) return photo(res);
+    if (req.url.startsWith('/server/webcams/list')) return json(res, 200, { result: { webcams: [{ name: 'u1', enabled: true, snapshot_url: '/webcam/?action=snapshot' }] } });
     if (req.method === 'POST' && req.url.startsWith('/printer/print/')) {
         if (!['printing', 'paused'].includes(current())) return json(res, 400, {});
         const act = req.url.split('/').pop();
@@ -110,6 +118,9 @@ createServer(async (req, res) => {
         ] },
     } });
 }).listen(8898, '127.0.0.1');
+
+// Cámara de la FlashForge (8080, como mjpg-streamer). Si el puerto está ocupado, se omite.
+createServer((req, res) => photo(res)).on('error', () => console.log('  (el puerto 8080 está ocupado: sin cámara de FlashForge)')).listen(8080, '127.0.0.1');
 
 // Control -------------------------------------------------------------------------
 createServer((req, res) => {

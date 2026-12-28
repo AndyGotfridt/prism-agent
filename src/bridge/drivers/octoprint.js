@@ -1,4 +1,4 @@
-import { DriverError, getJson, num, round1, sendCommand } from './http.js';
+import { DriverError, cameraUrls, getJson, num, round1, sendCommand, snapshotFrom } from './http.js';
 
 /**
  * OctoPrint (docs/PLAN-IMPRESORAS-BETA.md). Sólo lectura: `GET /api/job` y `GET /api/printer`, con la clave API en `X-Api-Key`.
@@ -29,6 +29,22 @@ export class OctoPrintDriver {
         const body = { pause: { command: 'pause', action: 'pause' }, resume: { command: 'pause', action: 'resume' }, stop: { command: 'cancel' } }[action];
         if (!body) throw new DriverError('Esta impresora no sabe hacer eso desde HexPrint');
         await sendCommand(`${this.base}/api/job`, { body, headers: this.headers });
+    }
+
+    /**
+     * Una foto de la cámara. La dirección sale de `GET /api/settings` (`webcam.snapshotUrl`, documentado); si no la dice, el camino habitual de
+     * OctoPrint (`/webcam/?action=snapshot`, que sirve el proxy del puerto 80). Sin cámara configurada en OctoPrint, la foto no llega y se avisa.
+     */
+    async snapshot() {
+        if (this.camUrl) return snapshotFrom(this, []);
+        let reported = null;
+        try {
+            reported = (await getJson(`${this.base}/api/settings`, { headers: this.headers }))?.webcam?.snapshotUrl;
+        } catch {
+            // sin permiso para leer los ajustes: se prueba el camino habitual
+        }
+
+        return snapshotFrom(this, cameraUrls(this.base.replace(/^http:\/\//, '').split(':')[0], reported, '/webcam/?action=snapshot'));
     }
 
     async poll() {

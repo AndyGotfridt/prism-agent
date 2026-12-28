@@ -63,3 +63,62 @@ export async function sendCommand(url, { method = 'POST', body = null, headers =
     if (res.status === 409) throw new DriverError('La impresora no puede hacerlo ahora (¿no está imprimiendo?)', { status: 409 });
     if (!res.ok) throw new DriverError(`La impresora respondió ${res.status}`, { status: res.status });
 }
+
+/** Baja una foto JPEG de la cámara de una impresora de la LAN. Rechaza algo que no sea JPEG o sea enorme. */
+export async function getJpeg(url, { headers = {}, timeoutMs = 6_000 } = {}) {
+    let res;
+    try {
+        res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) {
+        throw new DriverError(`La cámara ${err?.name === 'TimeoutError' ? 'no contestó a tiempo' : 'no se pudo conectar'}`);
+    }
+    if (res.status === 401 || res.status === 403) throw new DriverError('La cámara pide una clave que no tenemos', { auth: true, status: res.status });
+    if (!res.ok) throw new DriverError(`La cámara respondió ${res.status}`, { status: res.status });
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 1024 || buf.length > 6_000_000 || buf[0] !== 0xff || buf[1] !== 0xd8) throw new DriverError('La cámara no devolvió una foto JPEG');
+
+    return buf;
+}
+
+/**
+ * Direcciones posibles de la foto de una cámara, en orden de prueba. La que informa la impresora puede ser relativa (`/webcam/?action=snapshot`) o
+ * apuntar a `localhost` (así la ve el propio equipo, y desde afuera sólo se llega por el proxy del puerto 80): se la lleva a la IP de la impresora.
+ * Una URL de otro equipo se descarta (sólo se le habla a la impresora). El camino habitual va primero si lo informado era de `localhost`.
+ */
+export function cameraUrls(host, reported, fallbackPath) {
+    const fallback = `http://${host}${fallbackPath}`;
+    const out = [];
+    if (reported && typeof reported === 'string') {
+        try {
+            const u = new URL(reported, `http://${host}`);
+            const loopback = ['localhost', '127.0.0.1', '::1'].includes(u.hostname);
+            if (loopback || u.hostname === host) {
+                u.hostname = host;
+                if (loopback) out.push(fallback);
+                out.push(u.toString());
+            }
+        } catch {
+            // se usa sólo el camino habitual
+        }
+    }
+    out.push(fallback);
+
+    return [...new Set(out)];
+}
+
+/** Prueba las direcciones en orden y se queda con la primera que devuelve una foto (`holder.camUrl`). */
+export async function snapshotFrom(holder, urls, headers = {}) {
+    if (holder.camUrl) return getJpeg(holder.camUrl, { headers });
+    let last = null;
+    for (const url of urls) {
+        try {
+            const jpeg = await getJpeg(url, { headers });
+            holder.camUrl = url;
+
+            return jpeg;
+        } catch (err) {
+            last = err;
+        }
+    }
+    throw last ?? new DriverError('La cámara no devolvió una foto');
+}

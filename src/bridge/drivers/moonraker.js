@@ -1,4 +1,4 @@
-import { DriverError, getJson, num, round1, sendCommand } from './http.js';
+import { DriverError, cameraUrls, getJson, num, round1, sendCommand, snapshotFrom } from './http.js';
 
 /**
  * Moonraker (Klipper): sirve para la Snapmaker U1 y cualquier Klipper. Sólo lectura, `GET /printer/objects/query`, puerto 7125.
@@ -32,6 +32,28 @@ export class MoonrakerDriver {
         const path = { pause: 'pause', resume: 'resume', stop: 'cancel' }[action];
         if (!path) throw new DriverError('Esta impresora no sabe hacer eso desde HexPrint');
         await sendCommand(`${this.base}/printer/print/${path}`, { headers: this.headers });
+    }
+
+    /**
+     * Una foto de la cámara. La dirección sale de `GET /server/webcams/list` (`snapshot_url` de la primera cámara activa, documentado en
+     * moonraker.readthedocs.io, webcams; suele ser relativa y salir por el puerto 80); si no hay, `/webcam/?action=snapshot`.
+     */
+    async snapshot() {
+        if (this.camUrl) return snapshotFrom(this, []);
+        const host = this.base.replace(/^http:\/\//, '').split(':')[0];
+        let reported = null;
+        try {
+            const list = (await getJson(`${this.base}/server/webcams/list`, { headers: this.headers }))?.result?.webcams ?? [];
+            reported = list.find((w) => w.enabled !== false && w.snapshot_url)?.snapshot_url ?? null;
+        } catch {
+            // sin lista de cámaras: se prueba el camino habitual
+        }
+
+        const urls = cameraUrls(host, reported, '/webcam/?action=snapshot');
+        // Una dirección relativa puede estar servida por el propio Moonraker y no por el puerto 80: se prueba al final.
+        if (typeof reported === 'string' && reported.startsWith('/')) urls.push(`${this.base}${reported}`);
+
+        return snapshotFrom(this, urls);
     }
 
     async poll() {

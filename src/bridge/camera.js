@@ -1,5 +1,6 @@
 import { connect as tlsConnect } from 'node:tls';
 import { ApiError } from '../api.js';
+import { createDriver } from './drivers/index.js';
 import { log, warn } from '../log.js';
 
 /**
@@ -94,13 +95,34 @@ export function streamFrames(printer, onFrame, { signal } = {}) {
     });
 }
 
+/**
+ * Cámara de una impresora de otra marca (BETA): una foto por segundo que baja su driver (la cámara web de OctoPrint, Moonraker o FlashForge).
+ * Misma forma que `streamFrames`: llama a `onFrame(jpeg)` hasta que devuelva false o se corte; si falla antes del primer frame, rechaza.
+ */
+export async function driverFrames(printer, onFrame, { signal } = {}) {
+    const driver = createDriver(printer);
+    if (!driver || typeof driver.snapshot !== 'function') throw new Error('Esta impresora no tiene cámara que HexPrint pueda leer');
+    try {
+        while (!signal?.aborted) {
+            const jpeg = await driver.snapshot();
+            if ((await onFrame(jpeg)) === false) return;
+            await new Promise((r) => setTimeout(r, 1_000));
+        }
+    } finally {
+        driver.stop?.();
+    }
+}
+
+/** Según la marca: Bambu habla su protocolo propio; las demás bajan fotos por HTTP. */
+const framesOf = (printer) => (printer.driver ? driverFrames : streamFrames);
+
 /** Un frame suelto (conexión corta). Rechaza si no llega en `timeoutMs`. */
 export async function snapshotOnce(printer, timeoutMs = 8_000) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
     let frame = null;
     try {
-        await streamFrames(printer, (jpeg) => {
+        await framesOf(printer)(printer, (jpeg) => {
             frame = jpeg;
 
             return false;
@@ -182,7 +204,7 @@ export class CameraService {
 
         while (Date.now() < session.until && !session.ctl.signal.aborted) {
             try {
-                await streamFrames(printer, (jpeg) => {
+                await framesOf(printer)(printer, (jpeg) => {
                     backoff = 2_000;
                     if (!live) {
                         live = true;
