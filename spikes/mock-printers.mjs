@@ -16,6 +16,7 @@
  * Sólo escucha en 127.0.0.1 (los puertos 5000 y 9000 se evitan a propósito: los usan AirPlay de macOS y php-fpm). Son inventos: no prueban nada de lo que no sepamos de las impresoras reales.
  */
 import { createServer } from 'node:http';
+import { createServer as tcpServer } from 'node:net';
 import { WebSocketServer } from 'ws';
 
 const auto = process.argv.includes('--auto');
@@ -137,6 +138,28 @@ createServer(async (req, res) => {
         ] },
     } });
 }).listen(8898 + OFF, '127.0.0.1');
+
+// FlashForge, comandos de texto en 8899 (Adventurer 5M y anteriores): cada línea se contesta con «ok»; con ~M28 <bytes> <ruta> la impresora espera esos
+// bytes crudos, y ~M23 <ruta> la pone a imprimir. Es lo que se lee de Orca-Flashforge (Flashforge.cpp, TCPConsole.cpp).
+tcpServer((sock) => {
+    let pending = ''; let remaining = 0; let name = '';
+    sock.on('data', (chunk) => {
+        if (remaining > 0) {
+            const take = Math.min(remaining, chunk.length); remaining -= take; chunk = chunk.subarray(take);
+            if (chunk.length === 0) return;
+        }
+        pending += chunk.toString('latin1');
+        let i;
+        while ((i = pending.indexOf('\n')) >= 0) {
+            const line = pending.slice(0, i).trim(); pending = pending.slice(i + 1);
+            if (!line) continue;
+            if (line.startsWith('~M28')) { const [, n, path] = line.split(' '); remaining = Number(n); name = path; sock.write(`CMD M28 Received.\r\nok\r\n`); const rest = Buffer.from(pending, 'latin1'); pending = ''; if (rest.length) { remaining -= Math.min(remaining, rest.length); } continue; }
+            if (line.startsWith('~M23') && !['printing', 'paused'].includes(current())) { state = 'printing'; startedAt = Date.now(); }
+            sock.write(`CMD ${line.split(' ')[0].slice(1)} Received.\r\nok\r\n`);
+        }
+    });
+    sock.on('error', () => {});
+}).on('error', () => console.log('  (el puerto 8899 está ocupado: sin comandos de texto de FlashForge)')).listen(8899 + OFF, '127.0.0.1');
 
 // Cámara de la FlashForge (8080, como mjpg-streamer). Si el puerto está ocupado, se omite.
 createServer((req, res) => photo(res)).on('error', () => console.log('  (el puerto 8080 está ocupado: sin cámara de FlashForge)')).listen(8080 + OFF, '127.0.0.1');

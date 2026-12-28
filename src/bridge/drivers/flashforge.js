@@ -1,3 +1,5 @@
+import { createReadStream, statSync } from 'node:fs';
+import { connect } from 'node:net';
 import { DriverError, getJpeg, num, postJson, round1 } from './http.js';
 
 /**
@@ -34,6 +36,7 @@ export class FlashforgeDriver {
         this.printer = printer;
         const [host, port] = String(printer.lan_ip).split(':');
         this.base = `http://${host}:${port || 8898}`;
+        this.tcpPort = Number(printer.options?.tcp_port) || 8899;
         this.auth = { serialNumber: String(printer.options?.serial ?? ''), checkCode: String(printer.options?.check_code ?? '') };
     }
 
@@ -55,6 +58,68 @@ export class FlashforgeDriver {
         const host = this.base.replace(/^http:\/\//, '').split(':')[0];
 
         return getJpeg(`http://${host}:8080/?action=snapshot`);
+    }
+
+    /**
+     * Sube un G-code y, si `start`, lo manda a imprimir, por el puerto 8899 (comandos de texto, uno por línea, cada uno contestado con una línea `ok`).
+     * Confirmado leyendo el código de Orca-Flashforge (src/slic3r/Utils/Flashforge.cpp y TCPConsole.cpp): `~M601 S1` (tomar el control), `~M640`
+     * (5M; el `~M650` de las Guider no se manda), `~M28 <bytes> 0:/user/<nombre>` (los bytes del archivo van crudos a continuación, sin esperar respuesta),
+     * `~M29` (guardar) y `~M23 0:/user/<nombre>` (elegir el archivo, que en estas impresoras ya empieza a imprimir). SIN CONFIRMAR con una impresora
+     * real, y en la AD5X con estación de materiales no se manda el mapa de ranuras: el archivo tiene que venir laminado con las ranuras que se van a usar.
+     */
+    async upload(path, filename, start) {
+        const state = (await this.detail()).status;
+        if (['printing', 'pausing', 'pause', 'paused', 'heating', 'busy', 'calibrate_doing'].includes(String(state))) {
+            throw new DriverError('La impresora no puede recibirlo ahora: ya está imprimiendo o no está lista', { status: 409 });
+        }
+
+        const host = this.base.replace(/^http:\/\//, '').split(':')[0];
+        const size = statSync(path).size;
+        const remote = `0:/user/${filename}`;
+        const sock = await new Promise((resolve, reject) => {
+            const s = connect({ host, port: this.tcpPort, timeout: 5_000 });
+            s.once('connect', () => resolve(s));
+            s.once('timeout', () => { s.destroy(); reject(new DriverError('La impresora no contestó a tiempo (revisá la IP y el modo LAN)')); });
+            s.once('error', () => reject(new DriverError('No se pudo conectar con la impresora para mandarle el archivo (revisá la IP y el modo LAN)')));
+        });
+        sock.setTimeout(0);
+        let buf = '';
+        let wake = null;
+        sock.on('data', (d) => { buf += d.toString('latin1'); wake?.(); });
+        sock.on('error', () => wake?.());
+        sock.on('close', () => wake?.());
+        // Espera una línea que diga «ok» (el resto son avisos que la impresora manda antes).
+        const ok = async (ms) => {
+            const until = Date.now() + ms;
+            for (;;) {
+                const lines = buf.split(/\r?\n/);
+                buf = lines.pop() ?? '';
+                if (lines.some((l) => l.trim().toLowerCase() === 'ok')) return true;
+                if (sock.destroyed) throw new DriverError('La impresora cortó la conexión mientras recibía el archivo');
+                const left = until - Date.now();
+                if (left <= 0) return false;
+                await new Promise((r) => { wake = r; setTimeout(r, Math.min(left, 500)); });
+            }
+        };
+        const cmd = async (text, ms = 10_000, required = true) => {
+            sock.write(`${text}\n`);
+            if (!(await ok(ms)) && required) throw new DriverError(`La impresora no contestó a «${text.split(' ')[0]}»`);
+        };
+        try {
+            await cmd('~M601 S1');
+            await cmd('~M640', 4_000, false);
+            await cmd(`~M28 ${size} ${remote}`);
+            await new Promise((resolve, reject) => {
+                const file = createReadStream(path);
+                file.on('error', reject);
+                file.on('end', resolve);
+                file.on('data', (chunk) => { if (!sock.write(chunk)) { file.pause(); sock.once('drain', () => file.resume()); } });
+            });
+            await cmd('~M29', 5 * 60_000);
+            if (start) await cmd(`~M23 ${remote}`, 60_000);
+        } finally {
+            sock.destroy();
+        }
     }
 
     async probe() {
