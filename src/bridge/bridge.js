@@ -8,6 +8,7 @@ import { VERSION } from '../version.js';
 import { CameraService } from './camera.js';
 import { CommandRunner } from './commands.js';
 import { Discovery } from './discovery.js';
+import { DriverLink } from './driver-link.js';
 import { FtpService } from './ftps.js';
 import { MqttLink } from './mqtt-link.js';
 import { Realtime } from './realtime.js';
@@ -33,6 +34,7 @@ export class Bridge {
     constructor(getApi) {
         this.getApi = getApi;
         this.links = new Map(); // printer id → MqttLink
+        this.driverLinks = new Map(); // printer id → DriverLink (otras marcas, BETA)
         this.rev = null;
         this.timer = null;
         this.running = false;
@@ -87,7 +89,9 @@ export class Bridge {
         this.camera.stop();
         this.discovery.stop();
         for (const link of this.links.values()) link.stop();
+        for (const link of this.driverLinks.values()) link.stop();
         this.links.clear(); // las credenciales no quedan en memoria
+        this.driverLinks.clear();
         this.lastSentAt.clear();
         this.rev = null;
         rmSync(STATUS_FILE, { force: true });
@@ -116,18 +120,37 @@ export class Bridge {
                 this.links.set(id, link);
                 link.start();
             }
+            this.syncDrivers(data.driver_printers ?? []);
             this.rev = data.rev;
             this.realtime.configure(data.realtime ?? null);
-            log(`Puente: ${this.links.size} impresora(s) asignada(s)`);
+            log(`Puente: ${this.links.size} impresora(s) Bambu y ${this.driverLinks.size} de otras marcas asignada(s)`);
         } catch (err) {
             if (err instanceof ApiError && err.status === 403) return this.stop('el puente está apagado en el server');
             warn(`Puente: no se pudo leer la configuración: ${err.message}`);
         }
     }
 
+    /** Impresoras de otras marcas (BETA): las que ya no vienen o cambiaron de datos se sueltan; las nuevas se abren. */
+    syncDrivers(list) {
+        const wanted = new Map(list.map((p) => [p.id, p]));
+        for (const [id, link] of this.driverLinks) {
+            const next = wanted.get(id);
+            if (!next || JSON.stringify(next) !== JSON.stringify(link.printer)) {
+                link.stop();
+                this.driverLinks.delete(id);
+            }
+        }
+        for (const [id, printer] of wanted) {
+            if (this.driverLinks.has(id)) continue;
+            const link = new DriverLink(printer);
+            this.driverLinks.set(id, link);
+            link.start();
+        }
+    }
+
     /** Nombres de las impresoras de este puente que están imprimiendo, preparando o en pausa (para no actualizar el agente en medio de un trabajo). */
     printingNow() {
-        return [...this.links.values()].filter((l) => l.active).map((l) => l.printer.name);
+        return [...this.links.values(), ...this.driverLinks.values()].filter((l) => l.active).map((l) => l.printer.name);
     }
 
     info() {
@@ -137,14 +160,14 @@ export class Bridge {
             .map((n) => n.address);
 
         // `caps`: lo que este puente sabe hacer más allá de lo básico. `drive_direct` = bajar un archivo directo de Google Drive (ftp.put con `drive`); `cdn_direct` = bajar un firmware directo de la CDN de Bambu (ftp.put con `cdn`).
-        return { version: VERSION, platform: platform(), caps: ['drive_direct', 'cdn_direct'], ips, printers: [...this.links.values()].map((l) => l.summary()) };
+        return { version: VERSION, platform: platform(), caps: ['drive_direct', 'cdn_direct', 'drivers_v1'], ips, printers: [...this.links.values(), ...this.driverLinks.values()].map((l) => l.summary()) };
     }
 
     writeStatus(now) {
         if (now - this.statusAt < 3_000) return;
         this.statusAt = now;
         try {
-            writeFileSync(STATUS_FILE, JSON.stringify({ at: now, pid: process.pid, last_report_to_server_at: this.lastBeatAt || null, last_error: this.lastError, bell: this.realtime.connected, in_flight: this.runner.inFlight, ...this.info(), names: Object.fromEntries([...this.links].map(([id, l]) => [id, l.printer.name])) }));
+            writeFileSync(STATUS_FILE, JSON.stringify({ at: now, pid: process.pid, last_report_to_server_at: this.lastBeatAt || null, last_error: this.lastError, bell: this.realtime.connected, in_flight: this.runner.inFlight, ...this.info(), names: Object.fromEntries([...this.links, ...this.driverLinks].map(([id, l]) => [id, l.printer.name])) }));
         } catch {
             // Sin carpeta de estado no hay estado que mostrar; no es motivo para cortar el puente.
         }
@@ -179,6 +202,15 @@ export class Bridge {
         this.writeStatus(now);
         const batch = [];
         const taken = [];
+        for (const [id, link] of this.driverLinks) {
+            if (!link.dirty) continue;
+            if (now - (this.lastSentAt.get(id) ?? 0) < (link.active ? ACTIVE_EVERY_MS : IDLE_EVERY_MS)) continue;
+            const telemetry = link.takeIfDirty();
+            if (telemetry) {
+                batch.push({ printer_id: id, telemetry });
+                taken.push(link);
+            }
+        }
         for (const [id, link] of this.links) {
             if (!link.dirty) continue;
             if (now - (this.lastSentAt.get(id) ?? 0) < (link.active ? ACTIVE_EVERY_MS : IDLE_EVERY_MS)) continue;
