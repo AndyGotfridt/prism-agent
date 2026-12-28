@@ -1,4 +1,4 @@
-import { DriverError, cameraUrls, getJson, num, round1, sendCommand, snapshotFrom } from './http.js';
+import { DriverError, cameraUrls, getJson, num, round1, sendCommand, snapshotFrom, uploadFile } from './http.js';
 
 /**
  * Moonraker (Klipper): sirve para la Snapmaker U1 y cualquier Klipper. Sólo lectura, `GET /printer/objects/query`, puerto 7125.
@@ -25,6 +25,14 @@ export class MoonrakerDriver {
         const r = info?.result ?? {};
 
         return { ok: r.state === 'ready', info: `Klipper ${r.software_version ?? ''} (${r.state ?? 'sin estado'})`.trim() };
+    }
+
+    /**
+     * Sube un G-code y, si `start`, lo empieza: `POST /server/files/upload` multipart con `file` y `print=true` (documentado en moonraker.readthedocs.io,
+     * file_manager; el laminador de Snapmaker lo hace igual). La raíz es la de G-code por omisión.
+     */
+    async upload(path, filename, start) {
+        await uploadFile(`${this.base}/server/files/upload`, { path, filename, fields: { root: 'gcodes', print: start ? 'true' : 'false' }, headers: this.headers });
     }
 
     /** Pausar, reanudar o cancelar: `POST /printer/print/pause|resume|cancel` (documentado en moonraker.readthedocs.io, printer_administration). */

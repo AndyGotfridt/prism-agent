@@ -122,3 +122,24 @@ export async function snapshotFrom(holder, urls, headers = {}) {
     }
     throw last ?? new DriverError('La cámara no devolvió una foto');
 }
+
+/**
+ * Sube un archivo (G-code) a una impresora de la LAN como formulario multipart: `field` con el archivo y el resto de los `fields` como texto.
+ * El archivo se lee del disco sin cargarlo entero en memoria. Tope de tiempo largo: un G-code de decenas de MB por Wi-Fi tarda.
+ */
+export async function uploadFile(url, { path, filename, fields = {}, headers = {}, timeoutMs = 10 * 60_000 } = {}) {
+    const { openAsBlob } = await import('node:fs');
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) form.append(k, String(v));
+    form.append('file', await openAsBlob(path), filename);
+    let res;
+    try {
+        res = await fetch(url, { method: 'POST', headers: { Accept: 'application/json', ...headers }, body: form, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) {
+        throw new DriverError(`La impresora ${err?.name === 'TimeoutError' ? 'no terminó de recibir el archivo a tiempo' : 'no se pudo conectar (revisá la IP y que esté prendida)'}`);
+    }
+    if (res.status === 401 || res.status === 403) throw new DriverError('La clave API no sirve o falta', { auth: true, status: res.status });
+    if (res.status === 409) throw new DriverError('La impresora no puede recibirlo ahora: ya está imprimiendo o no está lista', { status: 409 });
+    if (res.status === 415) throw new DriverError('La impresora no aceptó el tipo de archivo (tiene que ser G-code)', { status: 415 });
+    if (!res.ok) throw new DriverError(`La impresora respondió ${res.status}`, { status: res.status });
+}

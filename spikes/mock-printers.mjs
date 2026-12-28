@@ -56,6 +56,13 @@ createServer(async (req, res) => {
     const s = current();
     if (req.url.startsWith('/plugin/DisplayLayerProgress/values')) return json(res, 200, { layer: { current: String(Math.round(progress() * 120)), total: '120' } });
     if (req.url.startsWith('/api/settings')) return json(res, 200, { webcam: { snapshotUrl: `http://127.0.0.1:${5080 + OFF}/webcam/?action=snapshot` } });
+    // Subir un G-code (multipart): si pide `print=true`, la impresora empieza. En reposo y nada más; si ya imprime, 409 como OctoPrint.
+    if (req.method === 'POST' && req.url.startsWith('/api/files/local')) {
+        const raw = await body(req);
+        if (['printing', 'paused'].includes(s)) return json(res, 409, {});
+        if (/name="print"\r\n\r\ntrue/.test(raw)) { state = 'printing'; startedAt = Date.now(); }
+        return json(res, 201, { done: true });
+    }
     if (req.method === 'POST' && req.url.startsWith('/api/job')) {
         const b = JSON.parse((await body(req)) || '{}');
         if (!['printing', 'paused'].includes(s)) return json(res, 409, {});
@@ -71,10 +78,16 @@ createServer(async (req, res) => {
 }).listen(5080 + OFF, '127.0.0.1');
 
 // Moonraker (Snapmaker U1) ---------------------------------------------------
-createServer((req, res) => {
+createServer(async (req, res) => {
     if (req.url.startsWith('/webcam/')) return photo(res);
     if (req.url.startsWith('/server/files/metadata')) return json(res, 200, { result: { layer_count: 150, layer_height: 0.2, first_layer_height: 0.2, object_height: 30, estimated_time: 3600 } });
     if (req.url.startsWith('/server/webcams/list')) return json(res, 200, { result: { webcams: [{ name: 'u1', enabled: true, snapshot_url: '/webcam/?action=snapshot' }] } });
+    if (req.method === 'POST' && req.url.startsWith('/server/files/upload')) {
+        const raw = await body(req);
+        if (['printing', 'paused'].includes(current())) return json(res, 409, {});
+        if (/name="print"\r\n\r\ntrue/.test(raw)) { state = 'printing'; startedAt = Date.now(); }
+        return json(res, 201, { result: { item: { path: 'archivo.gcode' } }, print_started: true });
+    }
     if (req.method === 'POST' && req.url.startsWith('/printer/print/')) {
         if (!['printing', 'paused'].includes(current())) return json(res, 400, {});
         const act = req.url.split('/').pop();

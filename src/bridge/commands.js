@@ -2,6 +2,12 @@ import { ApiError } from '../api.js';
 import { httpRequest } from './plugs.js';
 import { probeDriver } from './drivers/probe.js';
 import { octoprintAppKey } from './drivers/octoprint-appkey.js';
+import { createWriteStream, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { cleanRemote } from './ftps.js';
 import { log, warn } from '../log.js';
 
 /**
@@ -166,6 +172,9 @@ export class CommandRunner {
         const link = this.getLink(cmd.printer_id);
         if (!link) throw new Error('Esa impresora no es de este puente');
 
+        // Mandar a imprimir en una impresora de otra marca (BETA): baja el archivo del server y lo sube a la impresora.
+        if (cmd.type === 'driver.upload') return this.driverUpload(cmd, link);
+
         // Pausar, reanudar o cancelar en una impresora de otra marca (BETA): lo hace su driver, y sólo si sabe.
         if (cmd.type === 'driver.control') {
             const action = String(cmd.payload?.action ?? '');
@@ -202,6 +211,58 @@ export class CommandRunner {
                 return this.executeMqtt(cmd, link);
             default:
                 throw new Error(`El puente no conoce el comando «${cmd.type}»`);
+        }
+    }
+
+    /**
+     * `driver.upload`: el archivo viaja server → agente (token de un solo uso, como en `ftp.put`) y agente → impresora por HTTP (el driver). Sólo se
+     * sube G-code; el avance se informa en las dos etapas (`download` y `upload`).
+     */
+    async driverUpload(cmd, link) {
+        if (typeof link.driver?.upload !== 'function') throw new Error('Esta impresora no recibe archivos desde HexPrint todavía');
+        const api = this.getApi();
+        if (!api) throw new Error('Sin conexión con el server');
+        const token = String(cmd.payload?.token ?? '');
+        if (!/^[A-Za-z0-9]{20,100}$/.test(token)) throw new Error('Token de archivo inválido');
+        const name = cleanRemote(cmd.payload?.remote, { flat: true });
+        if (!/\.(gcode|gco|g)$/i.test(name)) throw new Error('Sólo se pueden mandar archivos G-code a esta impresora');
+        const start = cmd.payload?.start !== false;
+
+        const progress = (phase) => async (done, total, force = false) => {
+            try {
+                await api.post(`/bridge/commands/${cmd.id}/progress`, { done: Math.max(0, Math.floor(done)), total: Math.max(0, Math.floor(total)), phase });
+            } catch {
+                // el avance es informativo: si no llega, el envío sigue
+            }
+        };
+        const tmp = join(tmpdir(), `prisma-bridge-driverput-${cmd.id}.part`);
+        try {
+            const res = await api.request('GET', `/bridge/files/${token}`, { raw: true });
+            if (!res.ok || !res.body) throw new Error(`El server no entregó el archivo (HTTP ${res.status})`);
+            const declared = Number(cmd.payload?.size) || Number(res.headers.get('content-length')) || 0;
+            const down = progress('download');
+            await down(0, declared, true);
+            let got = 0;
+            const counter = new Transform({ transform(chunk, _e, cb) { got += chunk.length; cb(null, chunk); } });
+            const ticker = setInterval(() => down(got, declared), 1_000);
+            try {
+                await pipeline(Readable.fromWeb(res.body), counter, createWriteStream(tmp));
+            } finally {
+                clearInterval(ticker);
+            }
+            const size = statSync(tmp).size;
+            if (declared && size !== declared) throw new Error(`Se bajaron ${size} bytes del server y se esperaban ${declared}`);
+            await down(size, size, true);
+
+            log(`Puente: mandando «${name}» a «${link.printer.name}» (${Math.round(size / 1024 / 1024)} MB${start ? ', y empieza a imprimir' : ''})`);
+            const up = progress('upload');
+            await up(0, size, true);
+            await link.driver.upload(tmp, name, start);
+            await up(size, size, true);
+
+            return { bytes: size, started: start };
+        } finally {
+            rmSync(tmp, { force: true });
         }
     }
 

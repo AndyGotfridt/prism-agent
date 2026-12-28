@@ -1,4 +1,4 @@
-import { DriverError, cameraUrls, getJson, num, round1, sendCommand, snapshotFrom } from './http.js';
+import { DriverError, cameraUrls, getJson, num, round1, sendCommand, snapshotFrom, uploadFile } from './http.js';
 
 /**
  * OctoPrint (docs/PLAN-IMPRESORAS-BETA.md). Sólo lectura: `GET /api/job` y `GET /api/printer`, con la clave API en `X-Api-Key`.
@@ -19,6 +19,14 @@ export class OctoPrintDriver {
         const job = await getJson(`${this.base}/api/job`, { headers: this.headers });
 
         return { ok: true, info: `OctoPrint (${job?.state ?? 'sin estado'})` };
+    }
+
+    /**
+     * Sube un G-code y, si `start`, lo empieza: `POST /api/files/local` multipart con `file`, `select=true` y `print=true` (documentado en
+     * docs.octoprint.org, api/files; el laminador de Snapmaker lo hace igual). Responde 409 si la impresora no está lista, 415 si no es G-code.
+     */
+    async upload(path, filename, start) {
+        await uploadFile(`${this.base}/api/files/local`, { path, filename, fields: { select: 'true', print: start ? 'true' : 'false' }, headers: this.headers });
     }
 
     /**
