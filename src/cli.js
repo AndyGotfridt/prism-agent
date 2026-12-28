@@ -49,7 +49,7 @@ Uso:
   hexprint-agent start          Lo abre en segundo plano si está cerrado (lo mismo que el acceso «HexPrint Agent»)
 ${DEMO_ENABLED ? `  hexprint-agent demo [${DEMO_SCENARIOS.join('|')}]
                               Muestra la ventanita con un caso de prueba (no sube nada)
-` : ''}  hexprint-agent channel [stable|beta]
+` : ''}  hexprint-agent channel [stable|beta|dev]
                               Canal de actualizaciones de esta computadora (sin argumento: muestra el actual)
   hexprint-agent update         Baja e instala la versión publicada en Prisma (y reinicia el servicio)
   hexprint-agent install        Lo deja corriendo al iniciar sesión (macOS: launchd · Windows: carpeta Inicio · Linux: systemd --user)
@@ -218,7 +218,7 @@ export async function main(argv) {
                 console.log(`Canal de actualizaciones: ${CHANNELS[updateChannel()]} (${updateChannel()})`);
                 return;
             }
-            if (!(wanted in CHANNELS)) throw new Error(`Canal inválido «${wanted}»: stable o beta.`);
+            if (!(wanted in CHANNELS)) throw new Error(`Canal inválido «${wanted}»: stable, beta o dev.`);
             writePrefs({ update_channel: wanted });
             console.log(`Canal ${CHANNELS[wanted]}. Se aplica en el próximo sondeo, o con «Comprobar actualizaciones» en el menú del agente (o \`${COMMAND} update\`).`);
             return;

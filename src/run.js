@@ -1416,9 +1416,11 @@ class Agent {
         if (!(channel in CHANNELS) || channel === updateChannel()) return;
         writePrefs({ update_channel: channel });
         log(`Update channel changed to ${channel}`);
-        notify(`Canal ${CHANNELS[channel]}`, channel === 'beta'
-            ? 'Vas a recibir las versiones de prueba antes que el resto.'
-            : 'Vas a recibir sólo las versiones estables (si tenés una beta, vuelve a la estable).', 'info');
+        notify(`Canal ${CHANNELS[channel]}`, channel === 'dev'
+            ? 'Vas a recibir cada build de desarrollo (interno).'
+            : channel === 'beta'
+                ? 'Vas a recibir las versiones de prueba antes que el resto.'
+                : 'Vas a recibir sólo las versiones estables (si tenés una beta, vuelve a la estable).', 'info');
         this.refreshTray();
         this.checkUpdatesNow();
     }
