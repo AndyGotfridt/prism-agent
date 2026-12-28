@@ -16,6 +16,16 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 
 
 
+## 1.0.2 (beta) — 2026-12-28
+
+Impresoras de otras marcas (BETA), todo por el agente. Probado SOLO contra simuladores (`spikes/mock-printers.mjs`), ningún equipo real todavía.
+- Drivers en `src/bridge/drivers/`: `octoprint`, `moonraker` (Snapmaker U1), `flashforge` (HTTP 8898 y texto 8899) y `creality` (websocket local 9999, CFS); simulador con `HEXPRINT_BRIDGE_SIMULATE=1`. Enlace por driver en `driver-link.js`.
+- Comandos del puente: `driver.probe` (probar conexión), `driver.appkey` (clave de OctoPrint), `driver.control` (pausar, reanudar, cancelar), `driver.upload` (bajar el G-code del server y subirlo a la impresora, con o sin empezar), `driver.slot` (escribir el material de una ranura de la CFS), `driver.discover` (buscar impresoras en la red).
+- Telemetría normalizada con capas y tiempo restante (metadatos de Moonraker, plugin de capas de OctoPrint, estimado de FlashForge) y ranuras de filamento.
+- Cámara: foto por segundo desde OctoPrint, Moonraker, FlashForge y Creality (MJPEG en el 8080). Las Creality con WebRTC usan `werift` (dependencia nueva) y `ffmpeg` del sistema (opcional: sin él avisa qué instalar); se cierra sola a los 30 s sin pedidos.
+- Arreglo: `camera.watch` y los comandos de control llegaban solo a las Bambu («Esa impresora no es de este puente»); `camera.watch` ya no exige la lectura de estado en las de otras marcas (fallaba al arrancar).
+- Sin confirmar con equipo real: ruta del G-code subido a Creality, `boxId` y presión de `modifyMaterial`, formato HTTP del 8898 de FlashForge, códec de la cámara WebRTC.
+
 ## 1.0.1 (beta) — 2026-12-26
 
 - Arreglo: el monitor de impresoras a veces mostraba "sin AMS" por unos segundos mientras se cargaba un filamento. La impresora manda avisos parciales y el agente los reemplazaba en vez de sumarlos. Ahora los suma y la lista de unidades se mantiene.
