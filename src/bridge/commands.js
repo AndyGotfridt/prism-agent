@@ -211,7 +211,8 @@ export class CommandRunner {
         switch (cmd.type) {
             case 'camera.watch':
                 if (!link.printer.camera) throw new Error('Esa impresora no tiene cámara soportada');
-                if (!link.connected) throw new Error('La impresora no está conectada al puente (apagada o fuera de la red)');
+                // La cámara de otra marca (foto por HTTP o WebRTC) no depende de la lectura de estado, que al arrancar todavía no corrió.
+                if (link.driver === undefined && !link.connected) throw new Error('La impresora no está conectada al puente (apagada o fuera de la red)');
                 this.camera.watch(link.printer, Number(cmd.payload?.seconds) || 60);
 
                 return {};
