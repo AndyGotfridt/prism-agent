@@ -5,9 +5,10 @@ import { getJson, num, round1 } from './http.js';
  * Documentado en moonraker.readthedocs.io (printer_objects): `print_stats` (state: standby, printing, paused, complete, error,
  * cancelled; filename; info.current_layer y total_layer, que los pone el G-code), `display_status.progress` (0 a 1),
  * `extruder`, `extruder1`..., `heater_bed`, `virtual_sdcard.progress`. Un objeto que no existe se omite sin error.
- * SIN CONFIRMAR en documentación: la clave API (`X-Api-Key`, sólo hace falta si la IP no es de confianza) y los objetos de filamento por
- * cabezal de la Snapmaker U1 (`print_task_config` con filament_type, filament_color_rgba, filament_exist): se piden y se leen si
- * están, tal como los usa NextSpool Connect, y hay que verificarlos con una U1 real. Si no están, no hay ranuras.
+ * Filamento por cabezal de la Snapmaker U1: confirmado leyendo el código de su laminador (Snapmaker/OrcaSlicer, src/slic3r/Utils/GatewayDevice.cpp,
+ * sólo lectura): el objeto `print_task_config` trae una lista por cabezal (mismo índice en todas): filament_vendor, filament_type, filament_sub_type,
+ * filament_color_rgba (o filament_color) y filament_exist. SIN CONFIRMAR: que el laminador lo pida por Moonraker (usa un servicio «gateway» propio)
+ * y la clave API (`X-Api-Key`, sólo hace falta si la IP no es de confianza). Hay que verificarlo con una U1 real. Si no está el objeto, no hay ranuras.
  */
 const STATES = { standby: 'idle', printing: 'printing', paused: 'paused', complete: 'finished', error: 'failed', cancelled: 'failed' };
 
@@ -27,7 +28,7 @@ export class MoonrakerDriver {
     }
 
     async poll() {
-        const query = 'print_stats&display_status&extruder&heater_bed&virtual_sdcard&print_task_config=filament_type,filament_color_rgba,filament_exist';
+        const query = 'print_stats&display_status&extruder&heater_bed&virtual_sdcard&print_task_config=filament_vendor,filament_type,filament_sub_type,filament_color_rgba,filament_exist';
         const res = await getJson(`${this.base}/printer/objects/query?${query}`, { headers: this.headers });
         const s = res?.result?.status ?? {};
         const stats = s.print_stats ?? {};
@@ -72,7 +73,11 @@ export class MoonrakerDriver {
                 const empty = !type || present === false;
                 const rgba = String(colors[i] ?? '').replace(/^#/, '');
 
-                return { unit: 0, slot: i, type: empty ? '' : String(type), sub: '', color: empty || rgba.length < 6 ? null : `#${rgba.slice(0, 6)}`, empty, active: false, present };
+                const vendor = String(config.filament_vendor?.[i] ?? '');
+                const subType = String(config.filament_sub_type?.[i] ?? '');
+                const sub = [vendor, subType].filter((v) => v && v !== 'NONE').join(' ');
+
+                return { unit: 0, slot: i, type: empty ? '' : String(type), sub: empty ? '' : sub, color: empty || rgba.length < 6 ? null : `#${rgba.slice(0, 6)}`, empty, active: false, present };
             }),
             external: null,
         };
