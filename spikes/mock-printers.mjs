@@ -18,6 +18,8 @@
 import { createServer } from 'node:http';
 
 const auto = process.argv.includes('--auto');
+// MOCK_OFFSET=100 corre todo en otros puertos (5180, 7225, 8998…): para probar sin pisar otro servidor de mentira que ya esté corriendo.
+const OFF = Number(process.env.MOCK_OFFSET || 0);
 let state = 'idle';
 let fault = 'none';
 let startedAt = Date.now();
@@ -52,7 +54,8 @@ createServer(async (req, res) => {
     if (req.url.startsWith('/webcam/')) return photo(res); // el proxy de OctoPi sirve la cámara sin clave
     if (fault === 'bad-key' || req.headers['x-api-key'] !== 'octo-test-key') return json(res, 403, {});
     const s = current();
-    if (req.url.startsWith('/api/settings')) return json(res, 200, { webcam: { snapshotUrl: 'http://127.0.0.1:5080/webcam/?action=snapshot' } });
+    if (req.url.startsWith('/plugin/DisplayLayerProgress/values')) return json(res, 200, { layer: { current: String(Math.round(progress() * 120)), total: '120' } });
+    if (req.url.startsWith('/api/settings')) return json(res, 200, { webcam: { snapshotUrl: `http://127.0.0.1:${5080 + OFF}/webcam/?action=snapshot` } });
     if (req.method === 'POST' && req.url.startsWith('/api/job')) {
         const b = JSON.parse((await body(req)) || '{}');
         if (!['printing', 'paused'].includes(s)) return json(res, 409, {});
@@ -65,11 +68,12 @@ createServer(async (req, res) => {
     }
     if (req.url.startsWith('/api/printer')) return json(res, 200, { temperature: { tool0: { actual: hot() ? 214.6 : 27, target: hot() ? 215 : 0 }, bed: { actual: hot() ? 59.8 : 25, target: hot() ? 60 : 0 } } });
     json(res, 404, {});
-}).listen(5080, '127.0.0.1');
+}).listen(5080 + OFF, '127.0.0.1');
 
 // Moonraker (Snapmaker U1) ---------------------------------------------------
 createServer((req, res) => {
     if (req.url.startsWith('/webcam/')) return photo(res);
+    if (req.url.startsWith('/server/files/metadata')) return json(res, 200, { result: { layer_count: 150, layer_height: 0.2, first_layer_height: 0.2, object_height: 30, estimated_time: 3600 } });
     if (req.url.startsWith('/server/webcams/list')) return json(res, 200, { result: { webcams: [{ name: 'u1', enabled: true, snapshot_url: '/webcam/?action=snapshot' }] } });
     if (req.method === 'POST' && req.url.startsWith('/printer/print/')) {
         if (!['printing', 'paused'].includes(current())) return json(res, 400, {});
@@ -84,8 +88,9 @@ createServer((req, res) => {
         const st = { idle: 'standby', preparing: 'printing', printing: 'printing', paused: 'paused', finished: 'complete', failed: 'error' }[s];
 
         return json(res, 200, { result: { status: {
-            print_stats: { state: st, filename: s === 'idle' ? '' : 'u1_prueba.gcode', print_duration: progress() * 3600, info: { current_layer: Math.round(progress() * 150), total_layer: 150 } },
+            print_stats: { state: st, filename: s === 'idle' ? '' : 'u1_prueba.gcode', print_duration: progress() * 3600, info: { current_layer: null, total_layer: null } },
             display_status: { progress: progress() },
+            toolhead: { position: [100, 100, 0.2 + progress() * 29.8, 0] },
             extruder: { temperature: hot() ? 219.7 : 26, target: hot() ? 220 : 0 },
             heater_bed: { temperature: hot() ? 64.9 : 25, target: hot() ? 65 : 0 },
             print_task_config: {
@@ -95,7 +100,7 @@ createServer((req, res) => {
         } } });
     }
     json(res, 404, {});
-}).listen(7125, '127.0.0.1');
+}).listen(7125 + OFF, '127.0.0.1');
 
 // FlashForge (AD5X) -------------------------------------------------------------
 createServer(async (req, res) => {
@@ -117,10 +122,10 @@ createServer(async (req, res) => {
             { slotId: 4, hasFilament: false, materialName: '', materialColor: '' },
         ] },
     } });
-}).listen(8898, '127.0.0.1');
+}).listen(8898 + OFF, '127.0.0.1');
 
 // Cámara de la FlashForge (8080, como mjpg-streamer). Si el puerto está ocupado, se omite.
-createServer((req, res) => photo(res)).on('error', () => console.log('  (el puerto 8080 está ocupado: sin cámara de FlashForge)')).listen(8080, '127.0.0.1');
+createServer((req, res) => photo(res)).on('error', () => console.log('  (el puerto 8080 está ocupado: sin cámara de FlashForge)')).listen(8080 + OFF, '127.0.0.1');
 
 // Control -------------------------------------------------------------------------
 createServer((req, res) => {
@@ -128,7 +133,7 @@ createServer((req, res) => {
     if (kind === 'state' && ['idle', 'preparing', 'printing', 'paused', 'finished', 'failed'].includes(value)) { state = value; startedAt = Date.now(); return json(res, 200, { state }); }
     if (kind === 'fault' && ['none', 'lan-off', 'bad-key'].includes(value)) { fault = value; return json(res, 200, { fault }); }
     json(res, 404, { error: 'usá /state/<estado> o /fault/<falla>' });
-}).listen(9099, '127.0.0.1');
+}).listen(9099 + OFF, '127.0.0.1');
 
 console.log(`Impresoras de mentira listas${auto ? ' (modo automático)' : ''}:
   OctoPrint   127.0.0.1:5080  clave octo-test-key

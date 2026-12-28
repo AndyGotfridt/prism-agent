@@ -81,6 +81,7 @@ export class OctoPrintDriver {
 
         const left = num(job?.progress?.printTimeLeft);
         const active = status === 'printing' || status === 'paused';
+        const layers = active ? await this.layers() : null;
 
         return {
             status,
@@ -91,7 +92,27 @@ export class OctoPrintDriver {
             bed_temp: bed,
             bed_target_temp: bedTarget,
             gcode_file: file,
+            ...(layers ? { current_layer: layers.current, total_layers: layers.total } : {}),
         };
+    }
+
+    /**
+     * Capas: OctoPrint no las informa por sí solo. Con el plugin «Display Layer Progress» (opcional) se leen de `GET /plugin/DisplayLayerProgress/values`
+     * (`layer.current` y `layer.total`; valores como «-» mientras no se sabe). SIN CONFIRMAR con un OctoPrint real. Si el plugin no está, se deja de pedir.
+     */
+    async layers() {
+        if (this.noLayers) return null;
+        try {
+            const v = await getJson(`${this.base}/plugin/DisplayLayerProgress/values`, { headers: this.headers });
+            const current = Number.parseInt(v?.layer?.current, 10);
+            const total = Number.parseInt(v?.layer?.total, 10);
+
+            return Number.isFinite(current) && Number.isFinite(total) && total > 0 ? { current, total } : null;
+        } catch (err) {
+            if (err instanceof DriverError && err.status === 404) this.noLayers = true;
+
+            return null;
+        }
     }
 
     stop() {}

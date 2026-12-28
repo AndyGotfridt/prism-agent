@@ -57,7 +57,7 @@ export class MoonrakerDriver {
     }
 
     async poll() {
-        const query = 'print_stats&display_status&extruder&heater_bed&virtual_sdcard&print_task_config=filament_vendor,filament_type,filament_sub_type,filament_color_rgba,filament_exist';
+        const query = 'print_stats&display_status&extruder&heater_bed&virtual_sdcard&toolhead=position&print_task_config=filament_vendor,filament_type,filament_sub_type,filament_color_rgba,filament_exist';
         const res = await getJson(`${this.base}/printer/objects/query?${query}`, { headers: this.headers });
         const s = res?.result?.status ?? {};
         const stats = s.print_stats ?? {};
@@ -78,14 +78,52 @@ export class MoonrakerDriver {
             gcode_file: stats.filename || null,
         };
 
-        // Sin tiempo restante en Moonraker: se estima con lo que lleva y el avance (sólo imprimiendo).
+        // Capas y tiempo: lo que el G-code informa (`SET_PRINT_STATS_INFO`) casi nunca está; los datos del archivo (metadatos que Moonraker lee del
+        // laminado) lo completan: cantidad de capas, altura de capa y el tiempo estimado por el laminador.
+        const active = status === 'printing' || status === 'paused';
+        const meta = active && stats.filename ? await this.metadata(stats.filename) : null;
+        if (meta && !out.total_layers) {
+            const total = num(meta.layer_count) ?? (num(meta.object_height) && num(meta.layer_height) ? Math.round((meta.object_height - (num(meta.first_layer_height) ?? meta.layer_height)) / meta.layer_height) + 1 : null);
+            const z = num(s.toolhead?.position?.[2]);
+            const lh = num(meta.layer_height);
+            if (total && total > 0) {
+                out.total_layers = total;
+                // Sin la capa que informa el G-code: se la calcula con la altura del cabezal (aproximada: un salto en Z puede adelantarla una capa).
+                if (!out.current_layer && z !== null && lh) out.current_layer = Math.min(total, Math.max(1, Math.round((z - (num(meta.first_layer_height) ?? lh)) / lh) + 1));
+            }
+        }
+
+        // Tiempo restante: el del laminador (estimado menos lo que lleva) y el que sale del avance; si hay los dos, el promedio.
         const done = num(stats.print_duration);
-        if (status === 'printing' && progress && progress > 0.02 && done) out.remaining_minutes = Math.max(0, Math.round((done / progress - done) / 60));
+        if (status === 'printing' && done !== null) {
+            const byProgress = progress && progress > 0.02 ? done / progress - done : null;
+            const est = num(meta?.estimated_time);
+            const bySlicer = est !== null && est > done ? est - done : null;
+            const parts = [byProgress, bySlicer].filter((v) => v !== null);
+            if (parts.length) out.remaining_minutes = Math.max(0, Math.round(parts.reduce((a, b) => a + b, 0) / parts.length / 60));
+        }
 
         const ams = this.slots(s.print_task_config);
         if (ams) out.ams = ams;
 
         return out;
+    }
+
+    /**
+     * Datos del archivo que se imprime: `GET /server/files/metadata?filename=` (documentado en moonraker.readthedocs.io, file_manager): `layer_count`,
+     * `layer_height`, `first_layer_height`, `object_height`, `estimated_time`. Se pide una vez por archivo (y se recuerda el «no hay»).
+     */
+    async metadata(filename) {
+        if (this.metaFor === filename) return this.meta;
+        this.metaFor = filename;
+        this.meta = null;
+        try {
+            this.meta = (await getJson(`${this.base}/server/files/metadata?filename=${encodeURIComponent(filename)}`, { headers: this.headers }))?.result ?? null;
+        } catch {
+            // sin metadatos: quedan las capas y el tiempo que informe el G-code o el avance
+        }
+
+        return this.meta;
     }
 
     /** Filamento por cabezal (Snapmaker U1), si la impresora lo informa. Sin confirmar con equipo real. */

@@ -85,8 +85,15 @@ export class FlashforgeDriver {
             gcode_file: d.printFileName || null,
         };
 
+        // Tiempo restante: el que sale del avance y, si la impresora informa el estimado del laminador (`estimatedTime`, SIN CONFIRMAR en equipo real), el promedio.
         const done = num(d.printDuration);
-        if (status === 'printing' && progress && progress > 0.02 && done) out.remaining_minutes = Math.max(0, Math.round((done / progress - done) / 60));
+        if (status === 'printing' && done !== null) {
+            const byProgress = progress && progress > 0.02 ? done / progress - done : null;
+            const est = num(d.estimatedTime);
+            const bySlicer = est !== null && est > done ? est - done : null;
+            const parts = [byProgress, bySlicer].filter((v) => v !== null);
+            if (parts.length) out.remaining_minutes = Math.max(0, Math.round(parts.reduce((a, b) => a + b, 0) / parts.length / 60));
+        }
 
         const ams = this.slots(d);
         if (ams) out.ams = ams;
