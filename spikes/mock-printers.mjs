@@ -179,6 +179,10 @@ crWs.on('connection', (sock) => {
     sock.on('message', (raw) => {
         let m; try { m = JSON.parse(String(raw)); } catch { return; }
         const p = m.params ?? {};
+        if (m.method === 'set' && p.modifyMaterial) {
+            const mm = p.modifyMaterial; const slot = crBoxs.materialBoxs[0].materials.find((x) => x.id === mm.id);
+            if (slot) Object.assign(slot, { type: mm.type, vendor: mm.vendor, color: mm.color, percent: mm.type ? 100 : 0, state: mm.type ? 1 : 0 });
+        }
         if (m.method === 'get' && p.boxsInfo) sock.send(JSON.stringify({ boxsInfo: crBoxs }));
         if (m.method === 'set' && 'pause' in p && ['printing', 'paused'].includes(current())) { state = p.pause ? 'paused' : 'printing'; }
         if (m.method === 'set' && p.stop && ['printing', 'paused'].includes(current())) { state = 'idle'; startedAt = Date.now(); }

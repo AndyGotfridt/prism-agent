@@ -120,6 +120,41 @@ export class CrealityDriver {
         this.send({ method: 'set', params: { opGcodeFile: `printprt:${GCODE_DIR}${filename}`, enableSelfTest: 0 } });
     }
 
+    /**
+     * Escribe el material de una ranura de la CFS (`set modifyMaterial`, lo mismo que hace el panel de Creality Print al editar una ranura):
+     * `boxId` de la caja, `id` de la ranura, tipo, marca, nombre, color `#0RRGGBB`, temperaturas y presión (se conserva la que ya tenía).
+     * `slot` es el número global (caja por 4 más ranura). SIN CONFIRMAR con equipo real: el `boxId` (se usa el `id` de la caja) y la presión.
+     */
+    async setSlot(slot, { type, vendor, name, color, minTemp, maxTemp }) {
+        await this.connect();
+        const unit = Math.floor(slot / 4);
+        const id = slot % 4;
+        const boxes = (this.boxs?.materialBoxs ?? []).filter((b) => b.type !== 1);
+        const box = boxes[unit];
+        if (!box) throw new DriverError('Esa ranura no existe en esta impresora');
+        const current = (box.materials ?? []).find((m) => m.id === id);
+        if (!current) throw new DriverError('Esa ranura no existe en esta impresora');
+        this.send({
+            method: 'set',
+            params: {
+                modifyMaterial: {
+                    boxId: Number.isFinite(box.id) ? box.id : unit,
+                    id,
+                    rfid: '',
+                    type,
+                    vendor,
+                    name: name || `${vendor} ${type}`.trim(),
+                    color: color ? `#0${color}` : '',
+                    minTemp: minTemp + 1e-8,
+                    maxTemp: maxTemp + 1e-8,
+                    pressure: current.pressure ?? 0,
+                },
+            },
+        });
+        // La impresora confirma empujando la CFS nueva: se la pide de inmediato.
+        this.send({ method: 'get', params: { boxsInfo: 1 } });
+    }
+
     async poll() {
         await this.connect();
         await this.firstState();
@@ -164,7 +199,7 @@ export class CrealityDriver {
         if (trays.length === 0) return null;
         const active = trays.find((t) => t.active);
 
-        return { active: active ? active.unit * 4 + active.slot : 255, trays, external: null };
+        return { active: active ? active.slot : 255, trays, external: null };
     }
 
     tray(m, unit, slot) {
@@ -172,7 +207,7 @@ export class CrealityDriver {
         const color = raw.length === 8 ? `#${raw.slice(2, 8)}` : raw.length === 7 ? raw : null;
         const type = String(m.type ?? '');
         const empty = !type && !color;
-        const t = { unit, slot, type: empty ? '' : type, sub: empty ? '' : String(m.vendor ?? '').replace(/^Generic$/i, ''), color: empty ? null : color, remain: num(Number(m.percent)), active: m.selected === 1, empty, present: !empty };
+        const t = { unit, slot: unit * 4 + slot, type: empty ? '' : type, sub: empty ? '' : String(m.vendor ?? '').replace(/^Generic$/i, ''), color: empty ? null : color, remain: num(Number(m.percent)), active: m.selected === 1, empty, present: !empty };
         return t;
     }
 

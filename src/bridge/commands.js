@@ -185,6 +185,24 @@ export class CommandRunner {
             return {};
         }
 
+        // Escribir el material de una ranura (CFS de Creality): lo hace su driver, y sólo si sabe.
+        if (cmd.type === 'driver.slot') {
+            if (typeof link.driver?.setSlot !== 'function') throw new Error('Esta impresora no deja cambiar el filamento desde HexPrint');
+            const p = cmd.payload ?? {};
+            const slot = Number(p.slot);
+            if (!Number.isInteger(slot) || slot < 0 || slot > 63) throw new Error('Ranura no válida');
+            await link.driver.setSlot(slot, {
+                type: String(p.type ?? '').slice(0, 30),
+                vendor: String(p.vendor ?? '').slice(0, 40),
+                name: String(p.name ?? '').slice(0, 60),
+                color: /^#?[0-9a-fA-F]{6}$/.test(String(p.color ?? '')) ? String(p.color).replace('#', '').toLowerCase() : null,
+                minTemp: Number(p.min_temp) || 0,
+                maxTemp: Number(p.max_temp) || 0,
+            });
+
+            return {};
+        }
+
         // Lo de abajo (MQTT y archivos por FTPS) es sólo de Bambu: una impresora de otra marca no lo entiende.
         if (link.driver !== undefined && !cmd.type.startsWith('camera.')) throw new Error('Esa orden no existe para esta impresora todavía');
 
