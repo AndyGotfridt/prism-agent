@@ -164,7 +164,7 @@ tcpServer((sock) => {
 }).on('error', () => console.log('  (el puerto 8899 está ocupado: sin comandos de texto de FlashForge)')).listen(8899 + OFF, '127.0.0.1');
 
 // Cámara de la FlashForge (8080, como mjpg-streamer). Si el puerto está ocupado, se omite.
-createServer((req, res) => photo(res)).on('error', () => console.log('  (el puerto 8080 está ocupado: sin cámara de FlashForge)')).listen(8080 + OFF, '127.0.0.1');
+createServer((req, res) => photo(res)).on('error', () => console.log('  (el puerto 8080 está ocupado: sin cámara de FlashForge ni Creality)')).listen(8080 + OFF, '127.0.0.1');
 
 // Creality (K1, K2…): websocket JSON en 9999 y subida HTTP /upload/<nombre> en el mismo puerto (en la real, el 80). Con la opción `upload_port` del
 // driver apuntando acá. Es lo que se lee del panel web de Creality Print: los nombres de los campos no están probados con una impresora real.

@@ -1,4 +1,4 @@
-import { DriverError, num, round1, uploadFile } from './http.js';
+import { DriverError, getJpeg, num, round1, uploadFile } from './http.js';
 
 /**
  * Creality (K1, K2, Ender 3 V3, Hi y las de CFS). El protocolo sale del panel web del propio laminador (Creality Print, resources/web/deviceMgr):
@@ -209,6 +209,17 @@ export class CrealityDriver {
         const empty = !type && !color;
         const t = { unit, slot: unit * 4 + slot, type: empty ? '' : type, sub: empty ? '' : String(m.vendor ?? '').replace(/^Generic$/i, ''), color: empty ? null : color, remain: num(Number(m.percent)), active: m.selected === 1, empty, present: !empty };
         return t;
+    }
+
+    /**
+     * Una foto de la cámara. Confirmado en el panel de Creality Print: las que no son WebRTC (`webrtcSupport` en 0, como la K1) sirven MJPEG en
+     * `http://<ip>:8080/?action=stream`, el de mjpg-streamer, así que la foto suelta es `/?action=snapshot`. Las que informan `webrtcSupport` usan WebRTC
+     * en `:8000/call/webrtc_local` (K2 y más nuevas): eso no se puede traer como foto, y por ahora no se ve la cámara. SIN CONFIRMAR con equipo real.
+     */
+    async snapshot() {
+        if (Number(this.data.webrtcSupport) === 1) throw new DriverError('Esta Creality transmite el video con WebRTC y todavía no se puede ver desde HexPrint');
+
+        return getJpeg(`http://${this.host}:8080/?action=snapshot`);
     }
 
     stop() {
