@@ -9,13 +9,14 @@
  *
  * Uso:  node spikes/mock-printers.mjs [--auto]
  *   Por defecto la impresora queda en el estado que le pidas; con --auto cicla solo (reposo, preparando, imprimiendo, terminada).
- * Cambiar el estado en vivo (los tres a la vez):
+ * Cambiar el estado en vivo (todos a la vez):
  *   curl -X POST http://127.0.0.1:9099/state/printing      (idle | preparing | printing | paused | finished | failed)
  *   curl -X POST http://127.0.0.1:9099/fault/lan-off       (FlashForge: modo LAN apagado)   · /fault/bad-key (clave mala en los tres)
  *   curl -X POST http://127.0.0.1:9099/fault/none          (todo normal)
  * Sólo escucha en 127.0.0.1 (los puertos 5000 y 9000 se evitan a propósito: los usan AirPlay de macOS y php-fpm). Son inventos: no prueban nada de lo que no sepamos de las impresoras reales.
  */
 import { createServer } from 'node:http';
+import { WebSocketServer } from 'ws';
 
 const auto = process.argv.includes('--auto');
 // MOCK_OFFSET=100 corre todo en otros puertos (5180, 7225, 8998…): para probar sin pisar otro servidor de mentira que ya esté corriendo.
@@ -140,6 +141,53 @@ createServer(async (req, res) => {
 // Cámara de la FlashForge (8080, como mjpg-streamer). Si el puerto está ocupado, se omite.
 createServer((req, res) => photo(res)).on('error', () => console.log('  (el puerto 8080 está ocupado: sin cámara de FlashForge)')).listen(8080 + OFF, '127.0.0.1');
 
+// Creality (K1, K2…): websocket JSON en 9999 y subida HTTP /upload/<nombre> en el mismo puerto (en la real, el 80). Con la opción `upload_port` del
+// driver apuntando acá. Es lo que se lee del panel web de Creality Print: los nombres de los campos no están probados con una impresora real.
+const CR_STATE = { idle: 0, preparing: 1, printing: 1, paused: 5, finished: 2, failed: 3 };
+const crBoxs = {
+    materialBoxs: [
+        { id: 0, type: 0, materialBoxName: 'CFS', materials: [
+            { id: 0, color: '#0ff0000', type: 'PLA', vendor: 'Creality', percent: 80, selected: 1, state: 1 },
+            { id: 1, color: '#000ff00', type: 'PETG', vendor: 'Generic', percent: 55, selected: 0, state: 1 },
+            { id: 2, color: '#00000ff', type: 'PLA', vendor: 'Creality', percent: 20, selected: 0, state: 1 },
+            { id: 3, color: '', type: '', vendor: '', percent: 0, selected: 0, state: 0 },
+        ] },
+    ],
+    name: 'CFS',
+};
+const crStatus = () => ({
+    model: 'F001', hostname: 'K2-mock', state: CR_STATE[current()], deviceState: hot() ? 1 : 0,
+    nozzleTemp: String(hot() ? 218.4 : 24.1), targetNozzleTemp: hot() ? 220 : 0, bedTemp0: String(hot() ? 59.8 : 23.5), targetBedTemp0: hot() ? 60 : 0,
+    printProgress: Math.round(progress() * 100), printFileName: current() === 'idle' ? '' : '/usr/data/printer_data/gcodes/soporte_prueba.gcode',
+    layer: Math.round(progress() * 120), TotalLayer: 120, printJobTime: Math.round(progress() * 3600), printLeftTime: Math.round((1 - progress()) * 3600),
+});
+const crServer = createServer(async (req, res) => {
+    if (req.method === 'POST' && req.url.startsWith('/upload/')) {
+        await body(req);
+        if (['printing', 'paused'].includes(current())) return json(res, 409, {});
+        return json(res, 200, { code: 0 });
+    }
+    if (req.url.startsWith('/info')) return json(res, 200, { model: 'F001', mac: '00:11:22:33:44:55', wssPort: 9999 + OFF, videoPort: 8000 });
+    json(res, 404, {});
+});
+const crWs = new WebSocketServer({ server: crServer });
+crWs.on('connection', (sock) => {
+    const push = () => { if (sock.readyState === 1) sock.send(JSON.stringify(crStatus())); };
+    push();
+    const timer = setInterval(push, 1000);
+    sock.on('close', () => clearInterval(timer));
+    sock.on('message', (raw) => {
+        let m; try { m = JSON.parse(String(raw)); } catch { return; }
+        const p = m.params ?? {};
+        if (m.method === 'get' && p.boxsInfo) sock.send(JSON.stringify({ boxsInfo: crBoxs }));
+        if (m.method === 'set' && 'pause' in p && ['printing', 'paused'].includes(current())) { state = p.pause ? 'paused' : 'printing'; }
+        if (m.method === 'set' && p.stop && ['printing', 'paused'].includes(current())) { state = 'idle'; startedAt = Date.now(); }
+        if (m.method === 'set' && typeof p.opGcodeFile === 'string' && p.opGcodeFile.startsWith('printprt:') && !['printing', 'paused'].includes(current())) { state = 'printing'; startedAt = Date.now(); }
+        push();
+    });
+});
+crServer.on('error', () => console.log('  (el puerto 9999 está ocupado: sin Creality)')).listen(9999 + OFF, '127.0.0.1');
+
 // Control -------------------------------------------------------------------------
 createServer((req, res) => {
     const [, kind, value] = req.url.split('/');
@@ -152,4 +200,5 @@ console.log(`Impresoras de mentira listas${auto ? ' (modo automático)' : ''}:
   OctoPrint   127.0.0.1:5080  clave octo-test-key
   Moonraker   127.0.0.1:7125  sin clave
   FlashForge  127.0.0.1:8898  serie SN-TEST, código 1234
+  Creality    127.0.0.1:9999  (CFS de 4 ranuras; para subir archivos, opción upload_port igual al puerto)
   Control     curl -X POST http://127.0.0.1:9099/state/printing   (o /fault/lan-off, /fault/bad-key, /fault/none)`);
