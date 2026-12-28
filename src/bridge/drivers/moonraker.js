@@ -1,4 +1,4 @@
-import { getJson, num, round1 } from './http.js';
+import { DriverError, getJson, num, round1, sendCommand } from './http.js';
 
 /**
  * Moonraker (Klipper): sirve para la Snapmaker U1 y cualquier Klipper. Sólo lectura, `GET /printer/objects/query`, puerto 7125.
@@ -25,6 +25,13 @@ export class MoonrakerDriver {
         const r = info?.result ?? {};
 
         return { ok: r.state === 'ready', info: `Klipper ${r.software_version ?? ''} (${r.state ?? 'sin estado'})`.trim() };
+    }
+
+    /** Pausar, reanudar o cancelar: `POST /printer/print/pause|resume|cancel` (documentado en moonraker.readthedocs.io, printer_administration). */
+    async control(action) {
+        const path = { pause: 'pause', resume: 'resume', stop: 'cancel' }[action];
+        if (!path) throw new DriverError('Esta impresora no sabe hacer eso desde HexPrint');
+        await sendCommand(`${this.base}/printer/print/${path}`, { headers: this.headers });
     }
 
     async poll() {

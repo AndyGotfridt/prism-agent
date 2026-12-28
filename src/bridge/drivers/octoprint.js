@@ -1,4 +1,4 @@
-import { DriverError, getJson, num, round1 } from './http.js';
+import { DriverError, getJson, num, round1, sendCommand } from './http.js';
 
 /**
  * OctoPrint (docs/PLAN-IMPRESORAS-BETA.md). Sólo lectura: `GET /api/job` y `GET /api/printer`, con la clave API en `X-Api-Key`.
@@ -19,6 +19,16 @@ export class OctoPrintDriver {
         const job = await getJson(`${this.base}/api/job`, { headers: this.headers });
 
         return { ok: true, info: `OctoPrint (${job?.state ?? 'sin estado'})` };
+    }
+
+    /**
+     * Pausar, reanudar o cancelar: `POST /api/job` con `{ command: 'pause', action: 'pause' | 'resume' }` o `{ command: 'cancel' }`
+     * (documentado en docs.octoprint.org, api/job). Responde 409 si no hay un trabajo en curso.
+     */
+    async control(action) {
+        const body = { pause: { command: 'pause', action: 'pause' }, resume: { command: 'pause', action: 'resume' }, stop: { command: 'cancel' } }[action];
+        if (!body) throw new DriverError('Esta impresora no sabe hacer eso desde HexPrint');
+        await sendCommand(`${this.base}/api/job`, { body, headers: this.headers });
     }
 
     async poll() {

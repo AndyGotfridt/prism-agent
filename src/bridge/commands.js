@@ -166,6 +166,16 @@ export class CommandRunner {
         const link = this.getLink(cmd.printer_id);
         if (!link) throw new Error('Esa impresora no es de este puente');
 
+        // Pausar, reanudar o cancelar en una impresora de otra marca (BETA): lo hace su driver, y sólo si sabe.
+        if (cmd.type === 'driver.control') {
+            const action = String(cmd.payload?.action ?? '');
+            if (!['pause', 'resume', 'stop'].includes(action)) throw new Error('Acción no válida');
+            if (typeof link.driver?.control !== 'function') throw new Error('Esta impresora no se puede controlar desde HexPrint todavía');
+            await link.driver.control(action);
+
+            return {};
+        }
+
         switch (cmd.type) {
             case 'camera.watch':
                 if (!link.printer.camera) throw new Error('Esa impresora no tiene cámara soportada');

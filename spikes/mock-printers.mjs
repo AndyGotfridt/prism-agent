@@ -38,7 +38,7 @@ const body = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => (b
 
 // OctoPrint ---------------------------------------------------------------
 let appkeyAt = null;
-createServer((req, res) => {
+createServer(async (req, res) => {
     // Plugin Application Keys: el pedido se «acepta» solo a los 8 segundos (en OctoPrint real lo acepta la persona en su pantalla).
     if (req.url.startsWith('/plugin/appkeys/request')) {
         if (req.method === 'POST') { appkeyAt = Date.now(); return json(res, 201, { app_token: 'mock-token-12345' }); }
@@ -47,6 +47,12 @@ createServer((req, res) => {
     }
     if (fault === 'bad-key' || req.headers['x-api-key'] !== 'octo-test-key') return json(res, 403, {});
     const s = current();
+    if (req.method === 'POST' && req.url.startsWith('/api/job')) {
+        const b = JSON.parse((await body(req)) || '{}');
+        if (!['printing', 'paused'].includes(s)) return json(res, 409, {});
+        if (b.command === 'cancel') { state = 'idle'; startedAt = Date.now(); } else if (b.command === 'pause') { state = b.action === 'resume' ? 'printing' : 'paused'; }
+        res.writeHead(204); return res.end();
+    }
     if (req.url.startsWith('/api/job')) {
         const text = { idle: 'Operational', preparing: 'Printing', printing: 'Printing', paused: 'Paused', finished: 'Operational', failed: 'Error' }[s];
         return json(res, 200, { state: text, job: { file: { name: s === 'idle' ? null : 'soporte_prueba.gcode' } }, progress: { completion: progress() * 100, printTimeLeft: Math.round((1 - progress()) * 3600) } });
@@ -57,6 +63,12 @@ createServer((req, res) => {
 
 // Moonraker (Snapmaker U1) ---------------------------------------------------
 createServer((req, res) => {
+    if (req.method === 'POST' && req.url.startsWith('/printer/print/')) {
+        if (!['printing', 'paused'].includes(current())) return json(res, 400, {});
+        const act = req.url.split('/').pop();
+        state = act === 'pause' ? 'paused' : act === 'resume' ? 'printing' : 'idle'; startedAt = Date.now();
+        return json(res, 200, { result: 'ok' });
+    }
     if (req.url.startsWith('/printer/info')) return json(res, 200, { result: { state: 'ready', software_version: 'v0.12.0-mock' } });
     if (req.url.startsWith('/printer/objects/query')) {
         if (fault === 'bad-key') return json(res, 401, {});
