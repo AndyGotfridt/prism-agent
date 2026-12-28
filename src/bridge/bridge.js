@@ -48,7 +48,8 @@ export class Bridge {
         this.camera = new CameraService({ getApi });
         this.runner = new CommandRunner({
             getApi,
-            getLink: (id) => this.links.get(id),
+            // Bambu (MQTT) o de otra marca (driver): el comando decide si le sirve (ver `CommandRunner.execute`).
+            getLink: (id) => this.links.get(id) ?? this.driverLinks.get(id),
             camera: this.camera,
             ftp: new FtpService({ getApi, camera: this.camera }),
             bellUp: () => this.realtime.connected,

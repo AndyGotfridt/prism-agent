@@ -176,6 +176,9 @@ export class CommandRunner {
             return {};
         }
 
+        // Lo de abajo (MQTT y archivos por FTPS) es sólo de Bambu: una impresora de otra marca no lo entiende.
+        if (link.driver !== undefined && !cmd.type.startsWith('camera.')) throw new Error('Esa orden no existe para esta impresora todavía');
+
         switch (cmd.type) {
             case 'camera.watch':
                 if (!link.printer.camera) throw new Error('Esa impresora no tiene cámara soportada');
