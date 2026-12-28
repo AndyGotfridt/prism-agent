@@ -1,11 +1,13 @@
+import { MoonrakerDriver } from './moonraker.js';
+import { OctoPrintDriver } from './octoprint.js';
 import { SimulatorDriver } from './simulator.js';
 
 /**
  * Drivers de impresoras que no son Bambu (docs/PLAN-IMPRESORAS-BETA.md). Cada uno tiene `probe()` y `poll()`
  * (la telemetría ya normalizada, con la forma que acepta `POST /bridge/reports` en `telemetry`) y `stop()`.
- * Los de verdad se suman en las fases siguientes: OctoPrint y Moonraker, después Creality y FlashForge.
+ * OctoPrint y Moonraker (fase 2); Creality y FlashForge siguen.
  */
-const REAL = {};
+const REAL = { octoprint: OctoPrintDriver, moonraker: MoonrakerDriver };
 
 /** HEXPRINT_BRIDGE_SIMULATE=1: todas pasan a ser el simulador, para ver el monitor sin equipo. */
 export function simulating() {

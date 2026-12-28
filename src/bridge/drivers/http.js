@@ -1,0 +1,30 @@
+/** GET JSON a una impresora de la LAN, con tope de tiempo. Los errores salen con un texto que se le puede mostrar a la persona. */
+export class DriverError extends Error {
+    constructor(message, { auth = false, status = null } = {}) {
+        super(message);
+        this.auth = auth;
+        this.status = status;
+    }
+}
+
+export async function getJson(url, { headers = {}, timeoutMs = 6_000 } = {}) {
+    let res;
+    try {
+        res = await fetch(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) {
+        const why = err?.name === 'TimeoutError' ? 'no contestó a tiempo' : 'no se pudo conectar (revisá la IP y que esté prendida)';
+        throw new DriverError(`La impresora ${why}`);
+    }
+    if (res.status === 401 || res.status === 403) throw new DriverError('La clave API no sirve o falta', { auth: true, status: res.status });
+    if (res.status === 204) return null;
+    const body = await res.text();
+    if (!res.ok) throw new DriverError(`La impresora respondió ${res.status}`, { status: res.status });
+    try {
+        return JSON.parse(body);
+    } catch {
+        throw new DriverError('La impresora contestó algo que no es JSON: ¿es la IP de una impresora con este sistema?');
+    }
+}
+
+export const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+export const round1 = (v) => (v === null ? null : Math.round(v * 10) / 10);

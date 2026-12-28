@@ -1,0 +1,72 @@
+import { DriverError, getJson, num, round1 } from './http.js';
+
+/**
+ * OctoPrint (docs/PLAN-IMPRESORAS-BETA.md). Sólo lectura: `GET /api/job` y `GET /api/printer`, con la clave API en `X-Api-Key`.
+ * Documentado en docs.octoprint.org (api/job, api/printer, api/general): `/api/printer` responde 409 si no está operativa;
+ * sin clave válida, 403. No informa capas (sólo con plugins) ni qué bobina lleva: un solo extrusor, sin ranuras.
+ * Sin confirmar en la documentación: la lista de valores de `state` (se reconocen por texto) y `chamber` en `/api/printer`.
+ * El pedido de clave por la propia impresora (plugin AppKeys) queda para después: por ahora la clave se escribe a mano.
+ */
+export class OctoPrintDriver {
+    constructor(printer) {
+        this.printer = printer;
+        const [host, port] = String(printer.lan_ip).split(':');
+        this.base = `http://${host}:${port || 80}`;
+        this.headers = printer.options?.api_key ? { 'X-Api-Key': String(printer.options.api_key) } : {};
+    }
+
+    async probe() {
+        const job = await getJson(`${this.base}/api/job`, { headers: this.headers });
+
+        return { ok: true, info: `OctoPrint (${job?.state ?? 'sin estado'})` };
+    }
+
+    async poll() {
+        const job = await getJson(`${this.base}/api/job`, { headers: this.headers });
+        const raw = String(job?.state ?? '').toLowerCase();
+        const completion = num(job?.progress?.completion);
+        const file = job?.job?.file?.name ?? null;
+
+        // OctoPrint está, pero no está conectado a la impresora (cable o puerto): no hay estado que mostrar.
+        if (raw.startsWith('offline')) throw new DriverError('OctoPrint no está conectado a la impresora (revisá el cable y el puerto en OctoPrint)');
+
+        let status = 'idle';
+        if (raw.includes('paus')) status = 'paused';
+        else if (raw.includes('printing') || raw.includes('resuming') || raw.includes('cancelling') || raw.includes('finishing')) status = 'printing';
+        else if (raw.includes('error') || raw.includes('failed')) status = 'failed';
+        else if (raw.startsWith('operational') && file && completion !== null && completion >= 99.9) status = 'finished';
+
+        // Las temperaturas: sin conexión a la impresora (409) siguen sin dato, no es un error del OctoPrint.
+        let nozzle = null;
+        let nozzleTarget = null;
+        let bed = null;
+        let bedTarget = null;
+        try {
+            const printer = await getJson(`${this.base}/api/printer?exclude=sd,storage`, { headers: this.headers });
+            const t = printer?.temperature ?? {};
+            const tool = t.tool0 ?? {};
+            nozzle = num(tool.actual);
+            nozzleTarget = num(tool.target);
+            bed = num(t.bed?.actual);
+            bedTarget = num(t.bed?.target);
+        } catch (err) {
+            if (err instanceof DriverError && err.auth) throw err;
+        }
+
+        const left = num(job?.progress?.printTimeLeft);
+        const active = status === 'printing' || status === 'paused';
+
+        return {
+            status,
+            progress_percent: status === 'finished' ? 100 : round1(completion),
+            remaining_minutes: active && left !== null ? Math.max(0, Math.round(left / 60)) : null,
+            nozzle_temp: nozzle,
+            nozzle_target_temp: nozzleTarget,
+            bed_temp: bed,
+            bed_target_temp: bedTarget,
+            gcode_file: file,
+        };
+    }
+
+    stop() {}
+}
