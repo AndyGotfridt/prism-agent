@@ -6,6 +6,7 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 
 ## Cómo se numera
 
+- **Reinicio del 29/12/2026**: la numeración vuelve a empezar en **1.0.0** (código que venía como 1.0.2, más el log por impresora). Se borran las versiones publicadas en Prisma; las entradas 1.0.1 y 1.0.2 de abajo quedan sólo como historia.
 - Serie **1.0.x**, sumando de a un patch. El 23/12/2026 se reinició la numeración: el código que venía como 1.1.55 pasó a ser la **1.0.0** (se borraron las versiones y los tags anteriores; el servidor ya no exige 1.1.x para ninguna función).
 - **Las betas siguen la numeración de producción**: la próxima beta es siempre **mayor que la versión de la rama
   `production`** (la Estable) y que cualquier versión ya publicada; nunca se repite un número. Al promover una beta a
@@ -15,6 +16,11 @@ muestra en la web. Lo que ven las computadoras es el *changelog* que se escribe 
 - Una entrada por versión, la más nueva arriba. Formato: `## X.Y.Z (canal) — AAAA-MM-DD`.
 
 
+
+## 1.0.0 (beta) — 2026-12-29
+
+Reinicio de numeración (ver arriba). Incluye todo lo de las 1.0.1 y 1.0.2 más:
+- Log por impresora (`src/printer-log.js`): un archivo por día en `<config>/printer-logs/<id>/AAAA-MM-DD.log`, que se queda en la computadora (no se sube solo). Guarda las líneas del log del servicio que nombran a la impresora (`«nombre»`) y lo que se anota con `writePrinterLog` (comandos del puente que fallan o terminan). Se borran los días con más de 14 y cada día se corta en 2 MB. Gancho `onLogLine` en `src/log.js`; `registerPrinters` en cada sincronización del puente. El taller pide el día desde la ficha de la impresora (Ver log).
 
 ## 1.0.2 (beta) — 2026-12-28
 
