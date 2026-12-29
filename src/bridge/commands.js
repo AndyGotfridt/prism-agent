@@ -1,4 +1,5 @@
 import { ApiError } from '../api.js';
+import { writePrinterLog } from '../printer-log.js';
 import { httpRequest } from './plugs.js';
 import { discoverPrinters } from './drivers/discover.js';
 import { probeDriver } from './drivers/probe.js';
@@ -150,6 +151,7 @@ export class CommandRunner {
             .then((result) => this.report(cmd, { ok: true, result }))
             .catch((err) => {
                 warn(`Puente: el comando ${cmd.type} (#${cmd.id}) falló: ${err.message}`);
+                writePrinterLog(cmd.printer_id, 'WARN', `Comando ${cmd.type} (#${cmd.id}) falló: ${err.message}`);
 
                 return this.report(cmd, { ok: false, error: String(err.message ?? err).slice(0, 500) });
             })
@@ -332,7 +334,10 @@ export class CommandRunner {
             if (!api) return;
             try {
                 await api.post(`/bridge/commands/${cmd.id}/result`, body);
-                if (body.ok) log(`Puente: ${cmd.type} #${cmd.id} hecho${cmd.payload?.origin ? ` (${cmd.payload.origin})` : ''}`);
+                if (body.ok) {
+                    log(`Puente: ${cmd.type} #${cmd.id} hecho${cmd.payload?.origin ? ` (${cmd.payload.origin})` : ''}`);
+                    writePrinterLog(cmd.printer_id, 'INFO', `Comando ${cmd.type} (#${cmd.id}) hecho`);
+                }
 
                 return;
             } catch (err) {

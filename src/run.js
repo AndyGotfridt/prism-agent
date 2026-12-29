@@ -9,6 +9,7 @@ import { getToken } from './keychain.js';
 import { readLocalConfig } from './local-config.js';
 import { LOG_MAX_BYTES, log, ownLogFile, rotateLog, warn } from './log.js';
 import { readLogTail } from './log-tail.js';
+import { listDays, readPrinterDay } from './printer-log.js';
 import { notify, openUrl, setNoticeSink } from './notify.js';
 import { RESPONSES_DIR, showNative } from './native-notify.js';
 import { hideProgress, onKindClosed, popupAlive, showMessage, showProgress, startTray, stopTray, updateTray } from './progress-ui.js';
@@ -598,7 +599,7 @@ class Agent {
                     .finally(() => { this.demoRunning = false; });
             }
             // «Ver log» desde la web: se manda la cola del archivo de log de este equipo.
-            if (sendLog) await this.sendLog(sendLog.tail_bytes);
+            if (sendLog) await this.sendLog(sendLog.tail_bytes, sendLog);
             if (!pick) continue;
 
             this.picking = true;
@@ -1451,10 +1452,21 @@ class Agent {
      * «Ver log» desde Mi perfil o Administración: sube la cola del log del servicio. Corriendo
      * en una terminal no hay archivo (el log es la salida de la terminal) y se avisa.
      */
-    async sendLog(tailBytes) {
+    async sendLog(tailBytes, request = {}) {
         const path = ownLogFile() ?? (runningUnderLaunchd() ? MAC_LOG : null);
         let payload;
         try {
+            if (request.printer_id != null) {
+                // Log de una impresora: un día a la vez, de la carpeta propia del agente (sirve también en Docker, sin archivo de servicio).
+                const days = listDays(request.printer_id);
+                const day = days.includes(request.day) ? request.day : days[0];
+                if (!day) throw new Error('Todavía no hay registro de esta impresora en esta computadora. Se empieza a guardar cuando el puente la nombra en su log.');
+                payload = { text: readPrinterDay(request.printer_id, day) || '(el día está vacío)', path: null, truncated: false, days, day };
+                await this.api.post('/log', payload);
+                log(`Printer log sent to the web (printer ${request.printer_id}, ${day})`);
+
+                return;
+            }
             if (!path) throw new Error('El agente corre en una terminal: no hay archivo de log, la salida está en esa terminal.');
             const { text, truncated } = readLogTail(path, Math.min(Number(tailBytes) || 150_000, 250_000));
             payload = { text: text || '(el log está vacío)', path, truncated };

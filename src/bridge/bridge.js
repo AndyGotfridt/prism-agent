@@ -2,7 +2,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces, platform } from 'node:os';
 import { join } from 'node:path';
 import { ApiError } from '../api.js';
-import { log, warn } from '../log.js';
+import { log, onLogLine, warn } from '../log.js';
+import { mirrorLine, pruneOld, registerPrinters } from '../printer-log.js';
 import { STATE_DIR } from '../state.js';
 import { VERSION } from '../version.js';
 import { CameraService } from './camera.js';
@@ -72,6 +73,8 @@ export class Bridge {
     async start() {
         this.running = true;
         this.rev = null;
+        onLogLine(mirrorLine);
+        pruneOld();
         log('Puente: prendido');
         this.timer = setInterval(() => this.tick().catch((err) => warn(`Puente: ${err.message}`)), TICK_MS);
         this.timer.unref?.();
@@ -122,6 +125,7 @@ export class Bridge {
                 link.start();
             }
             this.syncDrivers(data.driver_printers ?? []);
+            registerPrinters([...data.printers, ...(data.driver_printers ?? [])]);
             this.rev = data.rev;
             this.realtime.configure(data.realtime ?? null);
             log(`Puente: ${this.links.size} impresora(s) Bambu y ${this.driverLinks.size} de otras marcas asignada(s)`);

@@ -27,8 +27,19 @@ function stamp() {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+/** Quien quiera copiar cada línea (el log por impresora). */
+let lineHook = null;
+export function onLogLine(fn) {
+    lineHook = fn;
+}
+
 function write(level, args, fallback) {
     const line = `${stamp()} ${level} ${format(...args)}`;
+    try {
+        lineHook?.(line);
+    } catch {
+        // Un fallo copiando la línea nunca corta el log.
+    }
     if (FILE) {
         try {
             appendFileSync(FILE, line + '\n');
